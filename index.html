@@ -1,0 +1,1168 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>MiCaja EC — Control de Caja y Fiados</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+</head>
+<body class="bg-slate-100 text-slate-800 min-h-screen">
+  <!-- CONFIGURACIÓN INICIAL -->
+  <script>
+    const SUPABASE_URL = 'https://priqrawtlqutgqspqhyg.supabase.co';
+    const SUPABASE_KEY = 'sb_publishable_CTuJ3fEUJFJwZBmH_b6p_w_ckDmdOUq';
+    const ADMIN_WHATSAPP = '593982615754';
+  </script>
+
+  <div id="app" class="max-w-xl mx-auto p-4 pb-24">
+    <!-- Encabezado -->
+    <header class="bg-emerald-700 text-white rounded-2xl p-4 shadow mb-4 flex items-center justify-between">
+      <div>
+        <h1 class="text-xl font-bold">MiCaja EC</h1>
+        <p id="subtitulo-negocio" class="text-xs text-emerald-100">Inicia sesión para comenzar</p>
+      </div>
+      <span id="badge-plan" class="hidden bg-emerald-900/60 text-xs font-semibold px-3 py-1 rounded-full">
+        PLAN GRATIS
+      </span>
+    </header>
+
+    <!-- Aviso de estado de sincronización (solo visible si hay algún fallo de red/nube) -->
+    <div id="estado-nube" class="hidden bg-rose-50 border border-rose-200 text-rose-800 text-xs rounded-xl px-3 py-2 mb-3"></div>
+
+    <!-- Acceso / Cuenta en la nube -->
+    <section id="auth-box" class="bg-white rounded-2xl p-4 shadow mb-4">
+      <div id="auth-logged-out">
+        <h2 class="font-semibold text-sm text-slate-700 mb-2">Inicia sesión o crea la cuenta de tu negocio</h2>
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 mb-2">
+          <input id="auth-email" type="email" placeholder="Correo electrónico" class="border rounded-xl px-3 py-2 text-sm" />
+          <input id="auth-password" type="password" placeholder="Contraseña (mín. 6 caracteres)" class="border rounded-xl px-3 py-2 text-sm" />
+        </div>
+        <!-- Solo aparece al pulsar "Crear cuenta" -->
+        <div id="campo-registro" class="hidden mb-2">
+          <input id="auth-negocio" type="text" placeholder="Nombre de tu negocio (ej. Tienda La Esquina)" class="w-full border rounded-xl px-3 py-2 text-sm" />
+        </div>
+
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div id="accion-login" class="flex-1">
+            <button type="button" onclick="iniciarSesion()" class="w-full bg-slate-800 hover:bg-slate-900 text-white text-sm font-medium py-2 rounded-xl">Entrar</button>
+          </div>
+
+          <div id="accion-registro" class="hidden flex-1">
+            <button type="button" onclick="registrarse()" class="w-full bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-medium py-2 rounded-xl">Crear cuenta</button>
+          </div>
+
+          <button type="button" id="btn-toggle-auth" onclick="alternarModoAuth()" class="text-xs text-emerald-700 hover:underline font-medium px-1">
+            ¿Aún no tienes cuenta? Crear cuenta
+          </button>
+        </div>
+
+        <p id="auth-msg" class="text-xs text-slate-500 mt-2"></p>
+      </div>
+
+      <div id="auth-logged-in" class="hidden flex items-center justify-between">
+        <div>
+          <p class="text-xs text-slate-500">Sesión activa:</p>
+          <p id="usuario-actual" class="text-sm font-semibold text-slate-800"></p>
+        </div>
+        <button type="button" onclick="cerrarSesion()" class="text-xs bg-slate-200 hover:bg-slate-300 px-3 py-2 rounded-xl font-medium">
+          Cerrar sesión
+        </button>
+      </div>
+    </section>
+
+    <!-- Banner de bloqueo cuando no hay sesión iniciada -->
+    <div id="aviso-bloqueo-sesion" class="bg-amber-50 border border-amber-200 text-amber-900 rounded-2xl p-3 mb-4 text-xs flex items-center gap-2">
+      <span class="text-base">🔒</span>
+      <p>
+        <strong>Funciones bloqueadas:</strong> inicia sesión o crea tu cuenta arriba para registrar ventas, gastos, fiados y enviar reportes por WhatsApp.
+      </p>
+    </div>
+
+    <!-- Contenedor operativo (se bloquea hasta que el usuario inicie sesión) -->
+    <div id="zona-operativa" class="opacity-50 pointer-events-none select-none transition-opacity">
+      <!-- Banner de etapa de prueba (oculto por defecto hasta que corresponda) -->
+      <div id="banner-prueba" class="hidden bg-amber-50 border border-amber-200 rounded-2xl p-3 mb-4 flex flex-wrap items-center justify-between gap-2">
+        <div>
+          <p id="texto-prueba" class="text-xs font-medium text-amber-900">
+            Estás en tu prueba inicial de 7 días.
+          </p>
+          <p class="text-[11px] text-amber-700">
+            ¿Necesitas más tiempo para probarlo en tu negocio? Solicita 1 mes adicional sin costo.
+          </p>
+        </div>
+        <a
+          id="btn-solicitar-extension"
+          href="https://wa.me/593982615754?text=Hola,%20quiero%20activar%20el%20mes%20extendido%20de%20prueba%20en%20MiCaja%20EC"
+          target="_blank"
+          rel="noopener noreferrer"
+          class="bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-medium px-3 py-2 rounded-xl whitespace-nowrap"
+        >
+          Solicitar 1 mes gratis
+        </a>
+      </div>
+
+      <!-- Resumen de Caja (del día seleccionado + acumulado general) -->
+      <section class="mb-4">
+        <div class="flex items-center justify-between mb-1.5 px-1">
+          <span id="etiqueta-resumen-dia" class="text-xs font-semibold text-slate-600">Resumen de hoy</span>
+          <span id="resumen-acumulado" class="text-[11px] text-slate-500">Acumulado: Ventas $0.00 · Pagos/Gastos $0.00 · Ganancia $0.00</span>
+        </div>
+        <div class="grid grid-cols-3 gap-2">
+          <div class="bg-white rounded-2xl p-3 shadow">
+            <p id="label-ventas-dia" class="text-xs text-slate-500">Ventas hoy</p>
+            <p id="total-ventas" class="text-lg font-bold text-emerald-700">$0.00</p>
+          </div>
+          <div class="bg-white rounded-2xl p-3 shadow">
+            <p id="label-gastos-dia" class="text-xs text-slate-500">Pagos / Gastos</p>
+            <p id="total-gastos" class="text-lg font-bold text-rose-600">$0.00</p>
+          </div>
+          <div class="bg-white rounded-2xl p-3 shadow">
+            <p class="text-xs text-slate-500">Ganancia</p>
+            <p id="ganancia-neta" class="text-lg font-bold text-slate-800">$0.00</p>
+          </div>
+        </div>
+      </section>
+
+      <!-- Registrar Venta o Gasto -->
+      <section class="bg-white rounded-2xl p-4 shadow mb-4">
+        <h2 class="font-semibold text-slate-800 mb-3">Registrar movimiento</h2>
+        <div class="grid grid-cols-2 gap-2 mb-2">
+          <select id="mov-tipo" class="border rounded-xl px-3 py-2 text-sm bg-white">
+            <option value="venta">Venta (+)</option>
+            <option value="gasto">Gasto / Pago (-)</option>
+          </select>
+          <select id="mov-metodo" class="border rounded-xl px-3 py-2 text-sm bg-white">
+            <option value="Efectivo">Efectivo</option>
+            <option value="Transferencia">Transferencia</option>
+          </select>
+        </div>
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 mb-3">
+          <input id="mov-desc" type="text" maxlength="120" placeholder="Detalle (ej. venta del día, servicio, proveedor)" class="border rounded-xl px-3 py-2 text-sm" />
+          <input id="mov-monto" type="number" step="0.01" min="0.01" max="1000000" placeholder="Monto en USD (ej. 5.50)" class="border rounded-xl px-3 py-2 text-sm" />
+        </div>
+        <button type="button" onclick="agregarMovimiento()" class="w-full bg-emerald-600 hover:bg-emerald-700 text-white font-semibold py-2.5 rounded-xl text-sm">
+          Guardar movimiento
+        </button>
+      </section>
+
+      <!-- Historial del día / Consulta por fecha -->
+      <section class="bg-white rounded-2xl p-4 shadow mb-4">
+        <div class="flex flex-wrap items-center justify-between gap-2 mb-2">
+          <h2 id="titulo-lista-dia" class="font-semibold text-slate-800">Movimientos de hoy</h2>
+          <button type="button" onclick="compartirCierreWhatsApp()" class="text-xs bg-emerald-100 text-emerald-800 hover:bg-emerald-200 font-semibold px-3 py-1.5 rounded-xl">
+            Enviar cierre por WhatsApp
+          </button>
+        </div>
+
+        <div class="flex items-center justify-between gap-2 bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 mb-3">
+          <label for="filtro-fecha" class="text-xs font-medium text-slate-600">Consultar día:</label>
+          <div class="flex items-center gap-2">
+            <input
+              id="filtro-fecha"
+              type="date"
+              onchange="cambiarFechaConsulta(this.value)"
+              class="border rounded-lg px-2 py-1 text-xs bg-white text-slate-700"
+            />
+            <button
+              type="button"
+              onclick="irAHoy()"
+              class="text-xs bg-slate-200 hover:bg-slate-300 text-slate-700 font-medium px-2.5 py-1 rounded-lg"
+            >
+              Hoy
+            </button>
+          </div>
+        </div>
+
+        <ul id="lista-movimientos" class="divide-y text-sm">
+          <li class="py-3 text-slate-400 text-center">Aún no hay movimientos registrados hoy.</li>
+        </ul>
+
+        <div id="contenedor-toggle-movimientos" class="hidden mt-3 text-center">
+          <button
+            type="button"
+            id="btn-toggle-movimientos"
+            onclick="alternarVerTodosMovimientos()"
+            class="text-xs font-semibold text-emerald-700 hover:text-emerald-800 bg-emerald-50 hover:bg-emerald-100 px-3 py-1.5 rounded-xl"
+          >
+            Ver todos
+          </button>
+        </div>
+      </section>
+
+      <!-- Control de Fiados -->
+      <section class="bg-white rounded-2xl p-4 shadow mb-4">
+        <h2 class="font-semibold text-slate-800 mb-3">Fiados / Por cobrar</h2>
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 mb-2">
+          <input id="fiado-cliente" type="text" maxlength="100" placeholder="Nombre del cliente" class="border rounded-xl px-3 py-2 text-sm" />
+          <input id="fiado-tel" type="text" maxlength="25" placeholder="WhatsApp (ej. 098... o 59398...)" class="border rounded-xl px-3 py-2 text-sm" />
+        </div>
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-2 mb-3">
+          <input id="fiado-detalle" type="text" maxlength="140" placeholder="Concepto o detalle (ej. productos, servicio, adelanto)" class="sm:col-span-2 border rounded-xl px-3 py-2 text-sm" />
+          <input id="fiado-monto" type="number" step="0.01" min="0.01" max="1000000" placeholder="Monto USD" class="border rounded-xl px-3 py-2 text-sm" />
+        </div>
+        <button type="button" onclick="agregarFiado()" class="w-full bg-amber-500 hover:bg-amber-600 text-white font-semibold py-2 rounded-xl text-sm mb-3">
+          Anotar fiado
+        </button>
+        <ul id="lista-fiados" class="divide-y text-sm">
+          <li class="py-3 text-slate-400 text-center">No hay fiados pendientes.</li>
+        </ul>
+      </section>
+
+      <!-- Plan Pro -->
+      <section id="seccion-planes" class="hidden bg-slate-900 text-white rounded-2xl p-4 shadow">
+        <h2 class="font-bold text-base mb-1">Plan Pro — $3.99 / mes</h2>
+        <p class="text-xs text-slate-300 mb-3">
+          Respaldo multi-dispositivo en la nube, reportes y prioridad en soporte para tu negocio en Ecuador.
+        </p>
+        <button type="button" onclick="solicitarPlanPro()" class="w-full bg-emerald-500 hover:bg-emerald-600 text-slate-950 font-bold py-2.5 rounded-xl text-sm">
+          Activar Plan Pro por WhatsApp
+        </button>
+      </section>
+    </div>
+  </div>
+
+  <script>
+    let supabaseClient = null;
+    let usuarioActivo = null;
+    let perfilNegocio = null;
+    let mostrarTodosMovimientos = false;
+    let authListenerRegistrado = false;
+    const LIMITE_MOVIMIENTOS_VISIBLES = 10;
+    const MONTO_MAXIMO_USD = 1000000;
+
+    let estado = {
+      movimientos: [],
+      fiados: []
+    };
+
+    function normalizarMontoUsd(valor) {
+      const num = Number(valor);
+      if (!Number.isFinite(num) || num <= 0 || num > MONTO_MAXIMO_USD) {
+        return null;
+      }
+      return Math.round(num * 100) / 100;
+    }
+
+    function limpiarEstadoLocalEnMemoria() {
+      colapsarListaMovimientos();
+      estado.movimientos = [];
+      estado.fiados = [];
+      localStorage.removeItem('micaja_ec_estado');
+    }
+
+    function colapsarListaMovimientos() {
+      mostrarTodosMovimientos = false;
+    }
+
+    function actualizarBloqueoApp() {
+      const zonaOperativa = document.getElementById('zona-operativa');
+      const avisoBloqueo = document.getElementById('aviso-bloqueo-sesion');
+      const autenticado = Boolean(usuarioActivo);
+
+      if (zonaOperativa) {
+        if (autenticado) {
+          zonaOperativa.classList.remove('opacity-50', 'pointer-events-none', 'select-none');
+        } else {
+          zonaOperativa.classList.add('opacity-50', 'pointer-events-none', 'select-none');
+        }
+
+        const controles = zonaOperativa.querySelectorAll('input, select, button, a');
+        controles.forEach(function(el) {
+          if ('disabled' in el) {
+            el.disabled = !autenticado;
+          }
+          if (!autenticado) {
+            el.setAttribute('tabindex', '-1');
+          } else {
+            el.removeAttribute('tabindex');
+          }
+        });
+      }
+
+      if (avisoBloqueo) {
+        if (autenticado) {
+          avisoBloqueo.classList.add('hidden');
+        } else {
+          avisoBloqueo.classList.remove('hidden');
+        }
+      }
+    }
+
+    function verificarAccesoActivo() {
+      if (!usuarioActivo) {
+        mostrarMensajeAuth('Primero inicia sesión o crea tu cuenta para usar la aplicación.', 'error');
+        const emailInput = document.getElementById('auth-email');
+        if (emailInput) emailInput.focus();
+        return false;
+      }
+      return true;
+    }
+
+    function mostrarMensajeAuth(texto, tipo) {
+      const msg = document.getElementById('auth-msg');
+      if (!msg) return;
+      msg.textContent = texto || '';
+      msg.className = 'text-xs mt-2';
+      if (tipo === 'error') {
+        msg.classList.add('text-rose-600', 'font-medium');
+      } else if (tipo === 'exito') {
+        msg.classList.add('text-emerald-700', 'font-medium');
+      } else {
+        msg.classList.add('text-slate-500');
+      }
+    }
+
+    function mostrarAvisoNube(texto) {
+      const box = document.getElementById('estado-nube');
+      if (!box) return;
+      if (!texto) {
+        box.textContent = '';
+        box.classList.add('hidden');
+        return;
+      }
+      box.textContent = texto;
+      box.classList.remove('hidden');
+    }
+
+    function obtenerFechaHoyLocal() {
+      const ahora = new Date();
+      const anio = ahora.getFullYear();
+      const mes = String(ahora.getMonth() + 1).padStart(2, '0');
+      const dia = String(ahora.getDate()).padStart(2, '0');
+      return `${anio}-${mes}-${dia}`;
+    }
+
+    let fechaSeleccionada = obtenerFechaHoyLocal();
+
+    function formatearFechaLegible(fechaIso) {
+      if (!fechaIso) return 'hoy';
+      const hoy = obtenerFechaHoyLocal();
+      if (fechaIso === hoy) return 'hoy';
+      const partes = fechaIso.split('-');
+      if (partes.length !== 3) return fechaIso;
+      return `${partes[2]}/${partes[1]}/${partes[0]}`;
+    }
+
+    function formatearFechaCorta(fechaIso) {
+      if (!fechaIso) return '';
+      const partes = fechaIso.split('-');
+      if (partes.length !== 3) return fechaIso;
+      return `${partes[2]}/${partes[1]}/${partes[0]}`;
+    }
+
+    function normalizarTelefonoWhatsApp(telRaw) {
+      let digitos = String(telRaw || '').replace(/\D/g, '');
+      if (!digitos) return '';
+      if (digitos.startsWith('00')) {
+        digitos = digitos.slice(2);
+      }
+      if (digitos.length === 10 && digitos.startsWith('0')) {
+        digitos = '593' + digitos.slice(1);
+      } else if (digitos.length === 9 && digitos.startsWith('9')) {
+        digitos = '593' + digitos;
+      }
+      return digitos;
+    }
+
+    function esTelefonoWhatsAppValido(telNormalizado) {
+      if (!telNormalizado) return false;
+      if (telNormalizado.startsWith('593')) {
+        return telNormalizado.length === 12 && telNormalizado.charAt(3) === '9';
+      }
+      return telNormalizado.length >= 10 && telNormalizado.length <= 15;
+    }
+
+    function abrirEnlaceWhatsApp(url) {
+      const enlace = document.createElement('a');
+      enlace.href = url;
+      enlace.target = '_blank';
+      enlace.rel = 'noopener noreferrer';
+      document.body.appendChild(enlace);
+      enlace.click();
+      document.body.removeChild(enlace);
+    }
+
+    function cambiarFechaConsulta(nuevaFecha) {
+      if (!verificarAccesoActivo()) return;
+      fechaSeleccionada = nuevaFecha || obtenerFechaHoyLocal();
+      colapsarListaMovimientos();
+      renderTodo();
+    }
+
+    function irAHoy() {
+      if (!verificarAccesoActivo()) return;
+      fechaSeleccionada = obtenerFechaHoyLocal();
+      colapsarListaMovimientos();
+      const inputFecha = document.getElementById('filtro-fecha');
+      if (inputFecha) inputFecha.value = fechaSeleccionada;
+      renderTodo();
+    }
+
+    function alternarVerTodosMovimientos() {
+      if (!verificarAccesoActivo()) return;
+      mostrarTodosMovimientos = !mostrarTodosMovimientos;
+      renderTodo();
+    }
+
+    function iniciarSupabase() {
+      if (
+        typeof supabase !== 'undefined' &&
+        SUPABASE_URL.startsWith('https://') &&
+        SUPABASE_KEY &&
+        !SUPABASE_KEY.includes('PEGA_AQUI')
+      ) {
+        supabaseClient = supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+        if (!authListenerRegistrado && supabaseClient.auth && typeof supabaseClient.auth.onAuthStateChange === 'function') {
+          authListenerRegistrado = true;
+          supabaseClient.auth.onAuthStateChange(async function(event, session) {
+            if (event === 'SIGNED_OUT' || !session || !session.user) {
+              if (usuarioActivo) {
+                usuarioActivo = null;
+                perfilNegocio = null;
+                limpiarEstadoLocalEnMemoria();
+                renderTodo();
+                actualizarBloqueoApp();
+                document.getElementById('auth-logged-out').classList.remove('hidden');
+                document.getElementById('auth-logged-in').classList.add('hidden');
+                document.getElementById('subtitulo-negocio').textContent = 'Inicia sesión para comenzar';
+                document.getElementById('badge-plan').textContent = 'PLAN GRATIS';
+              }
+            }
+          });
+        }
+        verificarSesion();
+      } else {
+        mostrarMensajeAuth(
+          'Pega tu Publishable Key en el código para activar la nube.',
+          'error'
+        );
+      }
+    }
+
+    async function verificarSesion() {
+      if (!supabaseClient) return;
+      const { data } = await supabaseClient.auth.getSession();
+      if (data.session && data.session.user) {
+        usuarioActivo = data.session.user;
+        await cargarPerfilYDatos();
+      } else {
+        limpiarEstadoLocalEnMemoria();
+        actualizarBloqueoApp();
+      }
+    }
+
+    async function registrarse() {
+      if (!supabaseClient) return alert('Primero configura tu Publishable Key de Supabase.');
+      const email = document.getElementById('auth-email').value.trim();
+      const password = document.getElementById('auth-password').value.trim();
+      const nombreNegocio = document.getElementById('auth-negocio').value.trim() || 'Mi Negocio';
+
+      if (!email || !password) {
+        mostrarMensajeAuth('Ingresa un correo electrónico y una contraseña (mínimo 6 caracteres).', 'error');
+        return;
+      }
+      if (password.length < 6) {
+        mostrarMensajeAuth('La contraseña debe tener al menos 6 caracteres.', 'error');
+        return;
+      }
+
+      localStorage.setItem('micaja_ec_negocio_pendiente', nombreNegocio);
+
+      const { data, error } = await supabaseClient.auth.signUp({
+        email,
+        password,
+        options: {
+          emailRedirectTo: window.location.origin + window.location.pathname,
+          data: {
+            nombre_negocio: nombreNegocio
+          }
+        }
+      });
+
+      if (error) {
+        mostrarMensajeAuth('No se pudo crear la cuenta: ' + error.message, 'error');
+        return;
+      }
+
+      if (data.user && data.session) {
+        await supabaseClient.from('negocios').upsert({
+          id: data.user.id,
+          nombre_negocio: nombreNegocio,
+          plan: 'gratis'
+        });
+        localStorage.removeItem('micaja_ec_negocio_pendiente');
+        usuarioActivo = data.user;
+        await cargarPerfilYDatos();
+        return;
+      }
+
+      if (data.user && !data.session) {
+        if (modoRegistro) {
+          alternarModoAuth();
+        }
+        mostrarMensajeAuth(
+          'Cuenta creada. Revisa tu correo (' + email + ') y acepta el enlace de confirmación antes de iniciar sesión.',
+          'exito'
+        );
+      }
+    }
+
+    let modoRegistro = false;
+    function alternarModoAuth() {
+      modoRegistro = !modoRegistro;
+      const campoRegistro = document.getElementById('campo-registro');
+      const accionLogin = document.getElementById('accion-login');
+      const accionRegistro = document.getElementById('accion-registro');
+      const btnToggle = document.getElementById('btn-toggle-auth');
+
+      mostrarMensajeAuth('', 'info');
+
+      if (modoRegistro) {
+        if (campoRegistro) campoRegistro.classList.remove('hidden');
+        if (accionLogin) accionLogin.classList.add('hidden');
+        if (accionRegistro) accionRegistro.classList.remove('hidden');
+        if (btnToggle) btnToggle.textContent = 'Ya tengo cuenta, iniciar sesión';
+      } else {
+        if (campoRegistro) campoRegistro.classList.add('hidden');
+        if (accionLogin) accionLogin.classList.remove('hidden');
+        if (accionRegistro) accionRegistro.classList.add('hidden');
+        if (btnToggle) btnToggle.textContent = '¿Aún no tienes cuenta? Crear cuenta';
+        const negocioInput = document.getElementById('auth-negocio');
+        if (negocioInput) negocioInput.value = '';
+      }
+    }
+
+    document.addEventListener('DOMContentLoaded', function() {
+      const inputFecha = document.getElementById('filtro-fecha');
+      if (inputFecha && !inputFecha.value) {
+        inputFecha.value = fechaSeleccionada;
+      }
+
+      const passInput = document.getElementById('auth-password');
+      if (passInput) {
+        passInput.addEventListener('keydown', function(e) {
+          if (e.key === 'Enter' && !modoRegistro) {
+            e.preventDefault();
+            iniciarSesion();
+          }
+        });
+      }
+
+      actualizarBloqueoApp();
+    });
+
+    async function iniciarSesion() {
+      if (!supabaseClient) return alert('Primero configura tu Publishable Key de Supabase.');
+      const email = document.getElementById('auth-email').value.trim();
+      const password = document.getElementById('auth-password').value.trim();
+
+      if (!email || !password) {
+        mostrarMensajeAuth('Ingresa tu correo y contraseña para entrar.', 'error');
+        return;
+      }
+
+      const { data, error } = await supabaseClient.auth.signInWithPassword({ email, password });
+      if (error) {
+        const errTexto = (error.message || '').toLowerCase();
+        if (errTexto.includes('email not confirmed')) {
+          mostrarMensajeAuth(
+            'Tu correo aún no ha sido confirmado. Revisa tu bandeja de entrada y acepta el enlace de verificación.',
+            'error'
+          );
+        } else if (errTexto.includes('invalid login credentials')) {
+          mostrarMensajeAuth(
+            'Correo o contraseña inválidos. Verifica tus datos e inténtalo de nuevo.',
+            'error'
+          );
+        } else {
+          mostrarMensajeAuth('Ingreso inválido: ' + error.message, 'error');
+        }
+        return;
+      }
+
+      mostrarMensajeAuth('', 'info');
+      mostrarAvisoNube('');
+      usuarioActivo = data.user;
+      await cargarPerfilYDatos();
+    }
+
+    async function cerrarSesion() {
+      if (supabaseClient) await supabaseClient.auth.signOut();
+      usuarioActivo = null;
+      perfilNegocio = null;
+      limpiarEstadoLocalEnMemoria();
+      fechaSeleccionada = obtenerFechaHoyLocal();
+      const inputFecha = document.getElementById('filtro-fecha');
+      if (inputFecha) inputFecha.value = fechaSeleccionada;
+
+      renderTodo();
+      actualizarBloqueoApp();
+      mostrarAvisoNube('');
+
+      const elUsuario = document.getElementById('usuario-actual');
+      if (elUsuario) {
+        elUsuario.textContent = '';
+        elUsuario.classList.add('hidden');
+      }
+
+      ['auth-email', 'auth-password', 'auth-negocio'].forEach(function(id) {
+        const campo = document.getElementById(id);
+        if (campo) campo.value = '';
+      });
+      mostrarMensajeAuth('', 'info');
+
+      document.getElementById('auth-logged-out').classList.remove('hidden');
+      document.getElementById('auth-logged-in').classList.add('hidden');
+      document.getElementById('subtitulo-negocio').textContent = 'Inicia sesión para comenzar';
+      document.getElementById('badge-plan').textContent = 'PLAN GRATIS';
+
+      modoRegistro = false;
+      const campoRegistro = document.getElementById('campo-registro');
+      const accionLogin = document.getElementById('accion-login');
+      const accionRegistro = document.getElementById('accion-registro');
+      const btnToggle = document.getElementById('btn-toggle-auth');
+      if (campoRegistro) campoRegistro.classList.add('hidden');
+      if (accionLogin) accionLogin.classList.remove('hidden');
+      if (accionRegistro) accionRegistro.classList.add('hidden');
+      if (btnToggle) btnToggle.textContent = '¿Aún no tienes cuenta? Crear cuenta';
+    }
+
+    async function cargarPerfilYDatos() {
+      if (!supabaseClient || !usuarioActivo) return;
+      limpiarEstadoLocalEnMemoria();
+      actualizarBloqueoApp();
+
+      document.getElementById('auth-logged-out').classList.add('hidden');
+      document.getElementById('auth-logged-in').classList.remove('hidden');
+      const elUsuario = document.getElementById('usuario-actual');
+      if (elUsuario) {
+        elUsuario.classList.remove('hidden');
+        elUsuario.textContent = usuarioActivo.email;
+      }
+
+      let { data: perfil, error: errorPerfil } = await supabaseClient
+        .from('negocios')
+        .select('*')
+        .eq('id', usuarioActivo.id)
+        .maybeSingle();
+
+      if (!perfil && !errorPerfil) {
+        const nombreGuardado =
+          (usuarioActivo.user_metadata && usuarioActivo.user_metadata.nombre_negocio) ||
+          localStorage.getItem('micaja_ec_negocio_pendiente') ||
+          'Mi Negocio';
+
+        const { data: nuevoPerfil } = await supabaseClient
+          .from('negocios')
+          .upsert({
+            id: usuarioActivo.id,
+            nombre_negocio: nombreGuardado,
+            plan: 'gratis'
+          })
+          .select()
+          .single();
+
+        if (nuevoPerfil) {
+          perfil = nuevoPerfil;
+          localStorage.removeItem('micaja_ec_negocio_pendiente');
+        }
+      }
+
+      if (perfil) {
+        perfilNegocio = perfil;
+        document.getElementById('subtitulo-negocio').textContent = perfil.nombre_negocio;
+        document.getElementById('badge-plan').textContent =
+          (perfil.plan || 'gratis').toUpperCase() === 'PRO' ? 'PLAN PRO' : 'PLAN GRATIS';
+      }
+
+      const { data: rows, error: errorRows } = await supabaseClient
+        .from('movimientos')
+        .select('*')
+        .eq('negocio_id', usuarioActivo.id)
+        .order('id', { ascending: false });
+
+      if (errorRows) {
+        mostrarAvisoNube('No se pudieron cargar los datos de la nube. Revisa tu conexión a internet.');
+        renderTodo();
+        return;
+      }
+
+      mostrarAvisoNube('');
+      if (rows) {
+        estado.movimientos = rows
+          .filter((r) => r.tipo === 'venta' || r.tipo === 'gasto')
+          .map((r) => ({ ...r.datos, id: r.id, tipo: r.tipo }));
+        estado.fiados = rows
+          .filter((r) => r.tipo === 'fiado')
+          .map((r) => ({ ...r.datos, id: r.id }));
+        guardarLocal();
+        renderTodo();
+      }
+    }
+
+    async function guardarMovimientoNube(tipo, datos) {
+      if (!supabaseClient || !usuarioActivo) return null;
+      const { data, error } = await supabaseClient
+        .from('movimientos')
+        .insert({
+          negocio_id: usuarioActivo.id,
+          tipo,
+          datos
+        })
+        .select()
+        .single();
+      if (error) {
+        console.error('Error guardando en Supabase:', error);
+        mostrarAvisoNube('No se pudo sincronizar con la nube. Verifica tu conexión.');
+        return null;
+      }
+      mostrarAvisoNube('');
+      return data || null;
+    }
+
+    async function borrarMovimientoNube(id) {
+      if (!supabaseClient || !usuarioActivo || id === undefined || id === null) return;
+      const { error } = await supabaseClient
+        .from('movimientos')
+        .delete()
+        .eq('negocio_id', usuarioActivo.id)
+        .eq('id', id);
+      if (error) {
+        console.error('Error borrando en Supabase:', error);
+        mostrarAvisoNube('No se pudo eliminar en la nube. Verifica tu conexión.');
+      } else {
+        mostrarAvisoNube('');
+      }
+    }
+
+    async function actualizarFiadoNube(fiado) {
+      if (!supabaseClient || !usuarioActivo || !fiado || fiado.id === undefined || fiado.id === null) return;
+      const { error } = await supabaseClient
+        .from('movimientos')
+        .update({
+          datos: {
+            cliente: fiado.cliente,
+            tel: fiado.tel,
+            detalle: fiado.detalle || '',
+            monto: fiado.monto,
+            pagado: fiado.pagado,
+            fecha: fiado.fecha || obtenerFechaHoyLocal(),
+            hora: fiado.hora || ''
+          }
+        })
+        .eq('negocio_id', usuarioActivo.id)
+        .eq('id', fiado.id);
+      if (error) {
+        console.error('Error actualizando fiado en Supabase:', error);
+        mostrarAvisoNube('No se pudo actualizar el fiado en la nube. Verifica tu conexión.');
+      } else {
+        mostrarAvisoNube('');
+      }
+    }
+
+    function guardarLocal() {
+      if (!usuarioActivo) return;
+      localStorage.setItem('micaja_ec_estado', JSON.stringify(estado));
+    }
+
+    async function agregarMovimiento() {
+      if (!verificarAccesoActivo()) return;
+
+      const tipo = document.getElementById('mov-tipo').value;
+      const metodo = document.getElementById('mov-metodo').value;
+      const desc = document.getElementById('mov-desc').value.trim() || (tipo === 'venta' ? 'Venta' : 'Gasto');
+      const monto = normalizarMontoUsd(document.getElementById('mov-monto').value);
+
+      if (monto === null) {
+        alert('Ingresa un monto válido en USD (mayor a $0.00 y hasta $1,000,000.00).');
+        return;
+      }
+
+      const hoy = obtenerFechaHoyLocal();
+      const item = {
+        id: Date.now(),
+        tipo,
+        metodo,
+        desc,
+        monto,
+        fecha: hoy,
+        hora: new Date().toLocaleTimeString('es-EC', { hour: '2-digit', minute: '2-digit' })
+      };
+
+      estado.movimientos.unshift(item);
+      fechaSeleccionada = hoy;
+      colapsarListaMovimientos();
+      const inputFecha = document.getElementById('filtro-fecha');
+      if (inputFecha) inputFecha.value = fechaSeleccionada;
+
+      guardarLocal();
+      renderTodo();
+
+      const guardado = await guardarMovimientoNube(tipo, item);
+      if (guardado && guardado.id !== undefined) {
+        item.id = guardado.id;
+        guardarLocal();
+        renderTodo();
+      }
+
+      document.getElementById('mov-desc').value = '';
+      document.getElementById('mov-monto').value = '';
+    }
+
+    async function agregarFiado() {
+      if (!verificarAccesoActivo()) return;
+
+      const cliente = document.getElementById('fiado-cliente').value.trim();
+      const tel = normalizarTelefonoWhatsApp(document.getElementById('fiado-tel').value);
+      const detalle = document.getElementById('fiado-detalle').value.trim() || 'Detalle pendiente';
+      const monto = normalizarMontoUsd(document.getElementById('fiado-monto').value);
+
+      if (!cliente || monto === null) {
+        alert('Ingresa el nombre del cliente y un monto válido en USD.');
+        return;
+      }
+
+      const fiado = {
+        id: Date.now(),
+        cliente,
+        tel,
+        detalle,
+        monto,
+        pagado: false,
+        fecha: obtenerFechaHoyLocal(),
+        hora: new Date().toLocaleTimeString('es-EC', { hour: '2-digit', minute: '2-digit' })
+      };
+
+      estado.fiados.unshift(fiado);
+      colapsarListaMovimientos();
+      guardarLocal();
+      renderTodo();
+
+      const guardado = await guardarMovimientoNube('fiado', fiado);
+      if (guardado && guardado.id !== undefined) {
+        fiado.id = guardado.id;
+        guardarLocal();
+        renderTodo();
+      }
+
+      document.getElementById('fiado-cliente').value = '';
+      document.getElementById('fiado-tel').value = '';
+      document.getElementById('fiado-detalle').value = '';
+      document.getElementById('fiado-monto').value = '';
+    }
+
+    async function editarTelefonoFiado(fiadoId) {
+      if (!verificarAccesoActivo()) return;
+      const fiado = estado.fiados.find(function(f) {
+        return String(f.id) === String(fiadoId);
+      });
+      if (!fiado) return;
+
+      const nuevoRaw = prompt(
+        `Número de WhatsApp para ${fiado.cliente} (ej. 098... o 59398...):`,
+        fiado.tel || ''
+      );
+      if (nuevoRaw === null) return;
+
+      fiado.tel = normalizarTelefonoWhatsApp(nuevoRaw);
+      guardarLocal();
+      renderTodo();
+      await actualizarFiadoNube(fiado);
+    }
+
+    async function cobrarFiado(id) {
+      if (!verificarAccesoActivo()) return;
+
+      const fiado = estado.fiados.find((f) => String(f.id) === String(id));
+      if (!fiado || fiado.pagado) return;
+      fiado.pagado = true;
+
+      const hoy = obtenerFechaHoyLocal();
+      const detalleTexto = fiado.detalle ? ` (${fiado.detalle})` : '';
+      const cobroMov = {
+        id: Date.now(),
+        tipo: 'venta',
+        metodo: 'Efectivo',
+        desc: 'Cobro de fiado: ' + fiado.cliente + detalleTexto,
+        monto: fiado.monto,
+        fecha: hoy,
+        hora: new Date().toLocaleTimeString('es-EC', { hour: '2-digit', minute: '2-digit' })
+      };
+      estado.movimientos.unshift(cobroMov);
+      fechaSeleccionada = hoy;
+      colapsarListaMovimientos();
+      const inputFecha = document.getElementById('filtro-fecha');
+      if (inputFecha) inputFecha.value = fechaSeleccionada;
+
+      guardarLocal();
+      renderTodo();
+
+      await actualizarFiadoNube(fiado);
+      const guardado = await guardarMovimientoNube('venta', cobroMov);
+      if (guardado && guardado.id !== undefined) {
+        cobroMov.id = guardado.id;
+        guardarLocal();
+        renderTodo();
+      }
+    }
+
+    function cobrarWhatsAppPorId(fiadoId) {
+      if (!verificarAccesoActivo()) return;
+
+      const fiado = estado.fiados.find(function(f) {
+        return String(f.id) === String(fiadoId);
+      });
+      if (!fiado) return;
+
+      colapsarListaMovimientos();
+      renderTodo();
+
+      const numero = normalizarTelefonoWhatsApp(fiado.tel);
+      const telefonoValido = esTelefonoWhatsAppValido(numero);
+      const montoNum = Number(fiado.monto || 0);
+      const infoDetalle = fiado.detalle ? ` por ${fiado.detalle}` : '';
+      const infoFecha = fiado.fecha ? ` del ${formatearFechaCorta(fiado.fecha)}` : '';
+      const msg = `Hola ${fiado.cliente}, te recuerdo amablemente tu saldo pendiente de $${montoNum.toFixed(2)} USD${infoFecha}${infoDetalle}. ¡Muchas gracias!`;
+      const texto = encodeURIComponent(msg);
+
+      if (!telefonoValido) {
+        mostrarAvisoNube(
+          `El número de ${fiado.cliente} parece incompleto o incorrecto; se abrió WhatsApp para que elijas el contacto manualmente.`
+        );
+        abrirEnlaceWhatsApp(`https://wa.me/?text=${texto}`);
+        return;
+      }
+
+      mostrarAvisoNube('');
+      abrirEnlaceWhatsApp(`https://wa.me/${numero}?text=${texto}`);
+    }
+
+    function compartirCierreWhatsApp() {
+      if (!verificarAccesoActivo()) return;
+
+      colapsarListaMovimientos();
+      renderTodo();
+
+      const movsDia = estado.movimientos.filter((m) => (m.fecha || obtenerFechaHoyLocal()) === fechaSeleccionada);
+      const ventas = movsDia.filter((m) => m.tipo === 'venta').reduce((a, b) => a + b.monto, 0);
+      const gastos = movsDia.filter((m) => m.tipo === 'gasto').reduce((a, b) => a + b.monto, 0);
+      const ganancia = ventas - gastos;
+      const etiquetaDia = formatearFechaLegible(fechaSeleccionada);
+      const msg = `Cierre de Caja (${etiquetaDia}) - MiCaja EC | Ventas: $${ventas.toFixed(2)} | Pagos/Gastos: $${gastos.toFixed(2)} | Ganancia neta: $${ganancia.toFixed(2)}`;
+      const texto = encodeURIComponent(msg);
+      abrirEnlaceWhatsApp('https://wa.me/?text=' + texto);
+    }
+
+    function solicitarPlanPro() {
+      if (!verificarAccesoActivo()) return;
+
+      const negocio = (perfilNegocio && perfilNegocio.nombre_negocio) ? perfilNegocio.nombre_negocio : 'mi negocio';
+      const correo = (usuarioActivo && usuarioActivo.email) ? usuarioActivo.email : 'sin correo registrado';
+      const msg = 'Hola, quiero activar el Plan Pro ($3.99/mes) de MiCaja EC para ' + negocio + ' (' + correo + ').';
+      const texto = encodeURIComponent(msg);
+      abrirEnlaceWhatsApp('https://wa.me/' + ADMIN_WHATSAPP + '?text=' + texto);
+    }
+
+    function escaparHtml(texto) {
+      return String(texto || '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+    }
+
+    function renderTodo() {
+      const hoy = obtenerFechaHoyLocal();
+      if (!fechaSeleccionada) fechaSeleccionada = hoy;
+
+      const movsDia = estado.movimientos.filter(function(m) {
+        return (m.fecha || hoy) === fechaSeleccionada;
+      });
+
+      const ventasDia = movsDia.filter(function(m) { return m.tipo === 'venta'; }).reduce(function(a, b) { return a + Number(b.monto || 0); }, 0);
+      const gastosDia = movsDia.filter(function(m) { return m.tipo === 'gasto'; }).reduce(function(a, b) { return a + Number(b.monto || 0); }, 0);
+      const gananciaDia = ventasDia - gastosDia;
+
+      const ventasTotal = estado.movimientos.filter(function(m) { return m.tipo === 'venta'; }).reduce(function(a, b) { return a + Number(b.monto || 0); }, 0);
+      const gastosTotal = estado.movimientos.filter(function(m) { return m.tipo === 'gasto'; }).reduce(function(a, b) { return a + Number(b.monto || 0); }, 0);
+      const gananciaTotal = ventasTotal - gastosTotal;
+
+      const esHoy = fechaSeleccionada === hoy;
+      const textoDia = esHoy ? 'hoy' : formatearFechaLegible(fechaSeleccionada);
+
+      const elResumenDia = document.getElementById('etiqueta-resumen-dia');
+      const elLabelVentas = document.getElementById('label-ventas-dia');
+      const elTituloLista = document.getElementById('titulo-lista-dia');
+      const elAcumulado = document.getElementById('resumen-acumulado');
+
+      if (elResumenDia) elResumenDia.textContent = esHoy ? 'Resumen de hoy' : `Resumen del ${textoDia}`;
+      if (elLabelVentas) elLabelVentas.textContent = esHoy ? 'Ventas hoy' : `Ventas (${textoDia})`;
+      if (elTituloLista) elTituloLista.textContent = esHoy ? 'Movimientos de hoy' : `Movimientos del ${textoDia}`;
+      if (elAcumulado) {
+        elAcumulado.textContent = `Acumulado: Ventas $${ventasTotal.toFixed(2)} · Pagos/Gastos $${gastosTotal.toFixed(2)} · Ganancia $${gananciaTotal.toFixed(2)}`;
+      }
+
+      document.getElementById('total-ventas').textContent = '$' + ventasDia.toFixed(2);
+      document.getElementById('total-gastos').textContent = '$' + gastosDia.toFixed(2);
+      document.getElementById('ganancia-neta').textContent = '$' + gananciaDia.toFixed(2);
+
+      const listaMov = document.getElementById('lista-movimientos');
+      const contenedorToggle = document.getElementById('contenedor-toggle-movimientos');
+      const btnToggleMov = document.getElementById('btn-toggle-movimientos');
+
+      if (movsDia.length === 0) {
+        listaMov.innerHTML = `<li class="py-3 text-slate-400 text-center">${esHoy ? 'Aún no hay movimientos registrados hoy.' : `No hay movimientos registrados el ${textoDia}.`}</li>`;
+        if (contenedorToggle) contenedorToggle.classList.add('hidden');
+      } else {
+        const hayMasDeLimite = movsDia.length > LIMITE_MOVIMIENTOS_VISIBLES;
+        const movsVisibles = (!mostrarTodosMovimientos && hayMasDeLimite)
+          ? movsDia.slice(0, LIMITE_MOVIMIENTOS_VISIBLES)
+          : movsDia;
+
+        listaMov.innerHTML = movsVisibles.map(function(m, idx) {
+          const signo = m.tipo === 'venta' ? '+' : '-';
+          const colorClase = m.tipo === 'venta' ? 'text-emerald-700' : 'text-rose-600';
+          const horaTexto = m.hora || '';
+          const refVal = String((m.id !== undefined && m.id !== null) ? m.id : idx).replace(/'/g, "\\'");
+          return '<li class="py-2.5 flex items-center justify-between gap-2">' +
+            '<div>' +
+              '<p class="font-medium text-slate-800">' + escaparHtml(m.desc) + '</p>' +
+              '<p class="text-xs text-slate-500">' + escaparHtml(m.metodo) + (horaTexto ? (' · ' + escaparHtml(horaTexto)) : '') + '</p>' +
+            '</div>' +
+            '<div class="flex items-center gap-2">' +
+              '<span class="font-bold ' + colorClase + '">' + signo + '$' + Number(m.monto).toFixed(2) + '</span>' +
+              '<button type="button" onclick="eliminarMovimiento(\'' + refVal + '\')" title="Eliminar movimiento" class="text-xs text-slate-400 hover:text-rose-600 px-1.5 py-0.5 rounded">×</button>' +
+            '</div>' +
+          '</li>';
+        }).join('');
+
+        if (contenedorToggle && btnToggleMov) {
+          if (hayMasDeLimite) {
+            contenedorToggle.classList.remove('hidden');
+            btnToggleMov.textContent = mostrarTodosMovimientos
+              ? `Mostrar solo ${LIMITE_MOVIMIENTOS_VISIBLES}`
+              : `Ver todos (${movsDia.length})`;
+          } else {
+            contenedorToggle.classList.add('hidden');
+          }
+        }
+      }
+
+      const listaFiados = document.getElementById('lista-fiados');
+      const pendientes = estado.fiados.filter(function(f) { return !f.pagado; });
+      if (pendientes.length === 0) {
+        listaFiados.innerHTML = '<li class="py-3 text-slate-400 text-center">No hay fiados pendientes.</li>';
+      } else {
+        listaFiados.innerHTML = pendientes.map(function(f) {
+          const fiadoIdSafe = String(f.id).replace(/'/g, "\\'");
+          const fechaLegible = f.fecha ? formatearFechaCorta(f.fecha) : '';
+          const horaLegible = f.hora ? (' · ' + f.hora) : '';
+          const detalleHtml = f.detalle
+            ? '<p class="text-xs text-slate-600">' + escaparHtml(f.detalle) + '</p>'
+            : '';
+          const telVisible = f.tel
+            ? (' · Tel: ' + escaparHtml(f.tel))
+            : ' · Sin tel';
+
+          return '<li class="py-2.5 flex items-center justify-between gap-2">' +
+            '<div class="min-w-0">' +
+              '<p class="font-medium text-slate-800">' + escaparHtml(f.cliente) + '</p>' +
+              detalleHtml +
+              '<p class="text-xs text-slate-500">Saldo: <span class="font-semibold text-amber-700">$' + Number(f.monto).toFixed(2) + '</span>' +
+                (fechaLegible ? (' · ' + escaparHtml(fechaLegible + horaLegible)) : '') +
+                telVisible +
+              '</p>' +
+            '</div>' +
+            '<div class="flex items-center gap-1.5 shrink-0">' +
+              '<button type="button" onclick="editarTelefonoFiado(\'' + fiadoIdSafe + '\')" title="Editar teléfono" class="px-2 py-1 text-xs rounded bg-slate-100 hover:bg-slate-200 text-slate-700 font-medium">Tel</button>' +
+              '<button type="button" onclick="cobrarWhatsAppPorId(\'' + fiadoIdSafe + '\')" class="px-2 py-1 text-xs rounded bg-slate-100 hover:bg-slate-200 text-slate-700 font-medium">WhatsApp</button>' +
+              '<button type="button" onclick="cobrarFiado(\'' + fiadoIdSafe + '\')" class="px-2.5 py-1 text-xs rounded bg-emerald-600 hover:bg-emerald-700 text-white font-medium">Cobrar</button>' +
+            '</div>' +
+          '</li>';
+        }).join('');
+      }
+    }
+
+    function simularEtapaPrueba(etapa) {
+      const banner = document.getElementById('banner-prueba');
+      const textoPrueba = document.getElementById('texto-prueba');
+      const btnExtension = document.getElementById('btn-solicitar-extension');
+      const seccionPlanes = document.getElementById('seccion-planes');
+
+      if (!banner || !seccionPlanes) return;
+
+      banner.classList.add('hidden');
+      seccionPlanes.classList.add('hidden');
+
+      if (etapa === 'inicio_7d') {
+        return;
+      }
+
+      if (etapa === 'fin_7d') {
+        if (textoPrueba) {
+          textoPrueba.textContent = 'Se cumplieron tus 7 días de prueba inicial.';
+        }
+        if (btnExtension && typeof ADMIN_WHATSAPP !== 'undefined') {
+          const msg = encodeURIComponent(
+            'Hola, cumplí mis 7 días de prueba en MiCaja EC y quiero solicitar 1 mes adicional.'
+          );
+          btnExtension.href = `https://wa.me/${ADMIN_WHATSAPP}?text=${msg}`;
+        }
+        banner.classList.remove('hidden');
+        return;
+      }
+
+      if (etapa === 'mes_extendido') {
+        return;
+      }
+
+      if (etapa === 'vencido') {
+        seccionPlanes.classList.remove('hidden');
+      }
+    }
+
+    async function eliminarMovimiento(ref) {
+      if (!verificarAccesoActivo()) return;
+      if (!estado || !Array.isArray(estado.movimientos)) return;
+
+      let eliminado = null;
+
+      const existePorId = estado.movimientos.some(function(m) {
+        return m && m.id !== undefined && m.id !== null && String(m.id) === String(ref);
+      });
+
+      if (existePorId) {
+        eliminado = estado.movimientos.find(function(m) {
+          return String(m.id) === String(ref);
+        });
+        estado.movimientos = estado.movimientos.filter(function(m) {
+          return String(m.id) !== String(ref);
+        });
+      } else {
+        const idx = Number(ref);
+        if (Number.isInteger(idx) && idx >= 0 && idx < estado.movimientos.length) {
+          eliminado = estado.movimientos[idx];
+          estado.movimientos.splice(idx, 1);
+        }
+      }
+
+      colapsarListaMovimientos();
+
+      if (typeof guardarLocal === 'function') {
+        guardarLocal();
+      }
+      if (typeof renderTodo === 'function') {
+        renderTodo();
+      }
+      if (eliminado && eliminado.id !== undefined && eliminado.id !== null) {
+        await borrarMovimientoNube(eliminado.id);
+      }
+    }
+
+    renderTodo();
+    actualizarBloqueoApp();
+    iniciarSupabase();
+  </script>
+</body>
+</html>
