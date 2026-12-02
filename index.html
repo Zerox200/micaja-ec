@@ -27,7 +27,7 @@
       </span>
     </header>
 
-    <!-- Aviso de estado de sincronización (solo visible si hay algún fallo de red/nube) -->
+    <!-- Aviso de estado de sincronización o confirmación de acción -->
     <div id="estado-nube" class="hidden bg-rose-50 border border-rose-200 text-rose-800 text-xs rounded-xl px-3 py-2 mb-3"></div>
 
     <!-- Acceso / Cuenta en la nube -->
@@ -41,6 +41,14 @@
         <!-- Solo aparece al pulsar "Crear cuenta" -->
         <div id="campo-registro" class="hidden mb-2">
           <input id="auth-negocio" type="text" placeholder="Nombre de tu negocio (ej. Tienda La Esquina)" class="w-full border rounded-xl px-3 py-2 text-sm" />
+        </div>
+
+        <div class="mb-2 flex items-center justify-between gap-2">
+          <label class="inline-flex items-center gap-2 text-xs text-slate-600 cursor-pointer select-none">
+            <input id="auth-recordar-sesion" type="checkbox" class="rounded border-slate-300 text-emerald-600 focus:ring-emerald-500" />
+            <span>Mantener sesión abierta en este dispositivo</span>
+          </label>
+          <span class="text-[11px] text-slate-400">Auto-bloqueo por inactividad</span>
         </div>
 
         <div class="flex flex-wrap items-center justify-between gap-2">
@@ -102,112 +110,464 @@
         </a>
       </div>
 
-      <!-- Resumen de Caja (del día seleccionado + acumulado general) -->
-      <section class="mb-4">
-        <div class="flex items-center justify-between mb-1.5 px-1">
-          <span id="etiqueta-resumen-dia" class="text-xs font-semibold text-slate-600">Resumen de hoy</span>
-          <span id="resumen-acumulado" class="text-[11px] text-slate-500">Acumulado: Ventas $0.00 · Pagos/Gastos $0.00 · Ganancia $0.00</span>
-        </div>
-        <div class="grid grid-cols-3 gap-2">
-          <div class="bg-white rounded-2xl p-3 shadow">
-            <p id="label-ventas-dia" class="text-xs text-slate-500">Ventas hoy</p>
-            <p id="total-ventas" class="text-lg font-bold text-emerald-700">$0.00</p>
-          </div>
-          <div class="bg-white rounded-2xl p-3 shadow">
-            <p id="label-gastos-dia" class="text-xs text-slate-500">Pagos / Gastos</p>
-            <p id="total-gastos" class="text-lg font-bold text-rose-600">$0.00</p>
-          </div>
-          <div class="bg-white rounded-2xl p-3 shadow">
-            <p class="text-xs text-slate-500">Ganancia</p>
-            <p id="ganancia-neta" class="text-lg font-bold text-slate-800">$0.00</p>
-          </div>
-        </div>
-      </section>
-
-      <!-- Registrar Venta o Gasto -->
-      <section class="bg-white rounded-2xl p-4 shadow mb-4">
-        <h2 class="font-semibold text-slate-800 mb-3">Registrar movimiento</h2>
-        <div class="grid grid-cols-2 gap-2 mb-2">
-          <select id="mov-tipo" class="border rounded-xl px-3 py-2 text-sm bg-white">
-            <option value="venta">Venta (+)</option>
-            <option value="gasto">Gasto / Pago (-)</option>
-          </select>
-          <select id="mov-metodo" class="border rounded-xl px-3 py-2 text-sm bg-white">
-            <option value="Efectivo">Efectivo</option>
-            <option value="Transferencia">Transferencia</option>
-          </select>
-        </div>
-        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 mb-3">
-          <input id="mov-desc" type="text" maxlength="120" placeholder="Detalle (ej. venta del día, servicio, proveedor)" class="border rounded-xl px-3 py-2 text-sm" />
-          <input id="mov-monto" type="number" step="0.01" min="0.01" max="1000000" placeholder="Monto en USD (ej. 5.50)" class="border rounded-xl px-3 py-2 text-sm" />
-        </div>
-        <button type="button" onclick="agregarMovimiento()" class="w-full bg-emerald-600 hover:bg-emerald-700 text-white font-semibold py-2.5 rounded-xl text-sm">
-          Guardar movimiento
+      <!-- Menú superior por pestañas para evitar extender la pantalla hacia abajo -->
+      <nav aria-label="Secciones de trabajo" class="bg-white rounded-2xl p-1.5 shadow mb-4 grid grid-cols-3 gap-1.5">
+        <button
+          type="button"
+          id="tab-caja"
+          onclick="cambiarPestana('caja')"
+          class="py-2 px-2 rounded-xl text-xs sm:text-sm font-semibold bg-emerald-700 text-white transition"
+        >
+          Caja y Fiados
         </button>
-      </section>
+        <button
+          type="button"
+          id="tab-inventario"
+          onclick="cambiarPestana('inventario')"
+          class="py-2 px-2 rounded-xl text-xs sm:text-sm font-semibold text-slate-600 hover:bg-slate-100 transition"
+        >
+          Inventario
+        </button>
+        <button
+          type="button"
+          id="tab-configuracion"
+          onclick="cambiarPestana('configuracion')"
+          class="py-2 px-2 rounded-xl text-xs sm:text-sm font-semibold text-slate-600 hover:bg-slate-100 transition"
+        >
+          Configuración
+        </button>
+      </nav>
 
-      <!-- Historial del día / Consulta por fecha -->
-      <section class="bg-white rounded-2xl p-4 shadow mb-4">
-        <div class="flex flex-wrap items-center justify-between gap-2 mb-2">
-          <h2 id="titulo-lista-dia" class="font-semibold text-slate-800">Movimientos de hoy</h2>
-          <button type="button" onclick="compartirCierreWhatsApp()" class="text-xs bg-emerald-100 text-emerald-800 hover:bg-emerald-200 font-semibold px-3 py-1.5 rounded-xl">
-            Enviar cierre por WhatsApp
-          </button>
-        </div>
+      <!-- ================= PESTAÑA PRINCIPAL: CAJA Y FIADOS (ESTILO PILOTO) ================= -->
+      <div id="vista-caja">
+        <!-- Resumen de Caja (Día / Semana / Mes + desglose Efectivo/Transferencia + acumulado) -->
+        <section class="mb-4">
+          <div class="flex flex-wrap items-center justify-between gap-2 mb-1.5 px-1">
+            <span id="etiqueta-resumen-dia" class="text-xs font-semibold text-slate-600">Resumen de hoy</span>
+            <div class="inline-flex bg-white border border-slate-200 rounded-xl p-0.5 shadow-sm">
+              <button
+                type="button"
+                id="btn-periodo-dia"
+                onclick="cambiarPeriodoResumen('dia')"
+                class="px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-emerald-600 text-white"
+              >
+                Día
+              </button>
+              <button
+                type="button"
+                id="btn-periodo-semana"
+                onclick="cambiarPeriodoResumen('semana')"
+                class="px-2.5 py-1 rounded-lg text-[11px] font-medium text-slate-600 hover:bg-slate-100"
+              >
+                Semana
+              </button>
+              <button
+                type="button"
+                id="btn-periodo-mes"
+                onclick="cambiarPeriodoResumen('mes')"
+                class="px-2.5 py-1 rounded-lg text-[11px] font-medium text-slate-600 hover:bg-slate-100"
+              >
+                Mes
+              </button>
+            </div>
+          </div>
 
-        <div class="flex items-center justify-between gap-2 bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 mb-3">
-          <label for="filtro-fecha" class="text-xs font-medium text-slate-600">Consultar día:</label>
-          <div class="flex items-center gap-2">
+          <div class="grid grid-cols-3 gap-2 mb-1.5">
+            <div class="bg-white rounded-2xl p-3 shadow">
+              <p id="label-ventas-dia" class="text-xs text-slate-500">Ventas hoy</p>
+              <p id="total-ventas" class="text-lg font-bold text-emerald-700">$0.00</p>
+            </div>
+            <div class="bg-white rounded-2xl p-3 shadow">
+              <p id="label-gastos-dia" class="text-xs text-slate-500">Pagos / Gastos</p>
+              <p id="total-gastos" class="text-lg font-bold text-rose-600">$0.00</p>
+            </div>
+            <div class="bg-white rounded-2xl p-3 shadow">
+              <p class="text-xs text-slate-500">Ganancia</p>
+              <p id="ganancia-neta" class="text-lg font-bold text-slate-800">$0.00</p>
+            </div>
+          </div>
+
+          <!-- Desglose rápido por método de pago en el período seleccionado -->
+          <div class="bg-white border border-slate-200 rounded-xl px-3 py-2 mb-1.5 text-[11px] text-slate-600 flex flex-wrap items-center justify-between gap-2">
+            <span id="desglose-efectivo">Efectivo: +$0.00 / -$0.00 (Neto $0.00)</span>
+            <span id="desglose-transferencia">Transferencia: +$0.00 / -$0.00 (Neto $0.00)</span>
+          </div>
+
+          <div class="px-1">
+            <span id="resumen-acumulado" class="text-[11px] text-slate-500">Acumulado: Ventas $0.00 · Pagos/Gastos $0.00 · Ganancia $0.00</span>
+          </div>
+        </section>
+
+        <!-- Registrar Venta o Gasto -->
+        <section class="bg-white rounded-2xl p-4 shadow mb-4">
+          <h2 class="font-semibold text-slate-800 mb-3">Registrar movimiento</h2>
+          <div class="grid grid-cols-2 gap-2 mb-2">
+            <select id="mov-tipo" onchange="actualizarSelectorPiezaVenta()" class="border rounded-xl px-3 py-2 text-sm bg-white">
+              <option value="venta">Venta (+)</option>
+              <option value="gasto">Gasto / Pago (-)</option>
+            </select>
+            <select id="mov-metodo" class="border rounded-xl px-3 py-2 text-sm bg-white">
+              <option value="Efectivo">Efectivo</option>
+              <option value="Transferencia">Transferencia</option>
+            </select>
+          </div>
+
+          <!-- Selector opcional de pieza al vender (descuenta stock al guardar) -->
+          <div id="fila-venta-pieza" class="grid grid-cols-1 sm:grid-cols-3 gap-2 mb-2 bg-emerald-50/60 border border-emerald-100 rounded-xl p-2">
+            <select id="mov-pieza-id" onchange="aplicarSugerenciaPiezaVenta()" class="sm:col-span-2 border rounded-xl px-3 py-2 text-xs bg-white text-slate-700">
+              <option value="">Venta libre / Sin descontar pieza</option>
+            </select>
             <input
-              id="filtro-fecha"
-              type="date"
-              onchange="cambiarFechaConsulta(this.value)"
-              class="border rounded-lg px-2 py-1 text-xs bg-white text-slate-700"
+              id="mov-pieza-cant"
+              type="number"
+              step="1"
+              min="1"
+              max="100000"
+              value="1"
+              oninput="aplicarSugerenciaPiezaVenta(true)"
+              placeholder="Cant."
+              class="border rounded-xl px-3 py-2 text-xs bg-white"
             />
-            <button
-              type="button"
-              onclick="irAHoy()"
-              class="text-xs bg-slate-200 hover:bg-slate-300 text-slate-700 font-medium px-2.5 py-1 rounded-lg"
-            >
-              Hoy
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 mb-3">
+            <input id="mov-desc" type="text" maxlength="120" placeholder="Detalle (ej. venta del día, servicio, proveedor)" class="border rounded-xl px-3 py-2 text-sm" />
+            <input id="mov-monto" type="number" step="0.01" min="0.01" max="1000000" placeholder="Monto en USD (ej. 5.50)" class="border rounded-xl px-3 py-2 text-sm" />
+          </div>
+          <button type="button" onclick="agregarMovimiento()" class="w-full bg-emerald-600 hover:bg-emerald-700 text-white font-semibold py-2.5 rounded-xl text-sm">
+            Guardar movimiento
+          </button>
+        </section>
+
+        <!-- Historial del día / Consulta por fecha y menú mensual (máx. 5 visibles por defecto) -->
+        <section class="bg-white rounded-2xl p-4 shadow mb-4">
+          <div class="flex flex-wrap items-center justify-between gap-2 mb-2">
+            <h2 id="titulo-lista-dia" class="font-semibold text-slate-800">Movimientos de hoy</h2>
+            <button type="button" onclick="compartirCierreWhatsApp()" class="text-xs bg-emerald-100 text-emerald-800 hover:bg-emerald-200 font-semibold px-3 py-1.5 rounded-xl">
+              Enviar cierre por WhatsApp
             </button>
           </div>
-        </div>
 
-        <ul id="lista-movimientos" class="divide-y text-sm">
-          <li class="py-3 text-slate-400 text-center">Aún no hay movimientos registrados hoy.</li>
-        </ul>
+          <div class="flex items-center justify-between gap-2 bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 mb-3">
+            <label for="filtro-fecha" class="text-xs font-medium text-slate-600">Consultar día:</label>
+            <div class="flex items-center gap-2">
+              <input
+                id="filtro-fecha"
+                type="date"
+                onchange="cambiarFechaConsulta(this.value)"
+                class="border rounded-lg px-2 py-1 text-xs bg-white text-slate-700"
+              />
+              <button
+                type="button"
+                onclick="irAHoy()"
+                class="text-xs bg-slate-200 hover:bg-slate-300 text-slate-700 font-medium px-2.5 py-1 rounded-lg"
+              >
+                Hoy
+              </button>
+            </div>
+          </div>
 
-        <div id="contenedor-toggle-movimientos" class="hidden mt-3 text-center">
+          <!-- Botón desplegable de consulta mensual para mantener la pantalla compacta -->
+          <div class="mb-3">
+            <button
+              type="button"
+              id="btn-menu-mensual"
+              onclick="alternarMenuMensual()"
+              class="w-full flex items-center justify-between gap-2 bg-slate-100 hover:bg-slate-200/80 border border-slate-200 text-slate-700 rounded-xl px-3 py-2 text-xs font-semibold transition"
+            >
+              <span>Consulta mensual (movimientos y fiados del mes)</span>
+              <span id="icono-menu-mensual" class="text-slate-500">▾</span>
+            </button>
+
+            <div id="panel-consulta-mensual" class="hidden mt-2 bg-slate-50 border border-slate-200 rounded-xl p-3 space-y-3">
+              <div class="flex flex-wrap items-center justify-between gap-2">
+                <label for="filtro-mes" class="text-xs font-medium text-slate-600">Mes a consultar:</label>
+                <div class="flex items-center gap-2">
+                  <input
+                    id="filtro-mes"
+                    type="month"
+                    onchange="cambiarMesConsulta(this.value)"
+                    class="border rounded-lg px-2 py-1 text-xs bg-white text-slate-700"
+                  />
+                  <button
+                    type="button"
+                    onclick="irAHoy()"
+                    class="text-xs bg-slate-200 hover:bg-slate-300 text-slate-700 font-medium px-2.5 py-1 rounded-lg"
+                  >
+                    Mes actual
+                  </button>
+                </div>
+              </div>
+
+              <div class="bg-white border border-slate-200 rounded-xl p-2.5">
+                <div class="flex items-center justify-between gap-2 mb-2">
+                  <span id="titulo-resumen-mensual" class="text-xs font-semibold text-slate-800">Movimientos y caja del mes</span>
+                  <button
+                    type="button"
+                    id="btn-ver-movs-mes"
+                    onclick="alternarVerMovimientosMes()"
+                    class="text-[11px] font-semibold text-emerald-700 hover:text-emerald-800 bg-emerald-50 hover:bg-emerald-100 px-2.5 py-1 rounded-lg"
+                  >
+                    Ver movimientos del mes
+                  </button>
+                </div>
+                <div class="grid grid-cols-2 sm:grid-cols-4 gap-2 text-center">
+                  <div class="bg-slate-50 rounded-lg p-2">
+                    <p class="text-[10px] text-slate-500">Movimientos</p>
+                    <p id="mes-cant-movs" class="text-sm font-bold text-slate-800">0</p>
+                  </div>
+                  <div class="bg-emerald-50/70 rounded-lg p-2">
+                    <p class="text-[10px] text-emerald-700">Ventas del mes</p>
+                    <p id="mes-total-ventas" class="text-sm font-bold text-emerald-700">$0.00</p>
+                  </div>
+                  <div class="bg-rose-50/70 rounded-lg p-2">
+                    <p class="text-[10px] text-rose-600">Pagos del mes</p>
+                    <p id="mes-total-gastos" class="text-sm font-bold text-rose-600">$0.00</p>
+                  </div>
+                  <div class="bg-slate-50 rounded-lg p-2">
+                    <p class="text-[10px] text-slate-500">Ganancia del mes</p>
+                    <p id="mes-ganancia" class="text-sm font-bold text-slate-800">$0.00</p>
+                  </div>
+                </div>
+              </div>
+
+              <div class="bg-white border border-slate-200 rounded-xl p-2.5">
+                <div class="flex items-center justify-between gap-2 mb-2">
+                  <span id="titulo-fiados-mensual" class="text-xs font-semibold text-slate-800">Fiados del mes</span>
+                  <button
+                    type="button"
+                    id="btn-aplicar-fiados-mes"
+                    onclick="alternarFiltroFiadosMes()"
+                    class="text-[11px] font-semibold text-amber-800 hover:text-amber-950 bg-amber-50 hover:bg-amber-100 px-2.5 py-1 rounded-lg"
+                  >
+                    Filtrar lista: Todos
+                  </button>
+                </div>
+                <div class="grid grid-cols-3 gap-2 text-center">
+                  <div class="bg-amber-50/60 rounded-lg p-2">
+                    <p class="text-[10px] text-amber-800">Hechos en el mes</p>
+                    <p id="mes-fiados-hechos" class="text-sm font-bold text-amber-900">0</p>
+                  </div>
+                  <div class="bg-emerald-50/70 rounded-lg p-2">
+                    <p class="text-[10px] text-emerald-700">Pagados en total</p>
+                    <p id="mes-fiados-pagados" class="text-sm font-bold text-emerald-700">0</p>
+                  </div>
+                  <div class="bg-rose-50/70 rounded-lg p-2">
+                    <p class="text-[10px] text-rose-600">Vigentes sin pagar</p>
+                    <p id="mes-fiados-vigentes" class="text-sm font-bold text-rose-600">0</p>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <ul id="lista-movimientos" class="divide-y text-sm">
+            <li class="py-3 text-slate-400 text-center">Aún no hay movimientos registrados hoy.</li>
+          </ul>
+
+          <div id="contenedor-toggle-movimientos" class="hidden mt-3 text-center">
+            <button
+              type="button"
+              id="btn-toggle-movimientos"
+              onclick="alternarVerTodosMovimientos()"
+              class="text-xs font-semibold text-emerald-700 hover:text-emerald-800 bg-emerald-50 hover:bg-emerald-100 px-3 py-1.5 rounded-xl"
+            >
+              Ver todos
+            </button>
+          </div>
+        </section>
+
+        <!-- Control de Fiados + Abonos Parciales + Historial + Cancelados Aparte -->
+        <section class="bg-white rounded-2xl p-4 shadow mb-4">
+          <div class="flex items-center justify-between gap-2 mb-3">
+            <h2 id="titulo-fiados" class="font-semibold text-slate-800">Fiados / Por cobrar</h2>
+            <button
+              type="button"
+              id="btn-toggle-cancelados"
+              onclick="alternarVerCancelados()"
+              class="text-xs font-semibold text-slate-700 hover:text-slate-900 bg-slate-100 hover:bg-slate-200 px-2.5 py-1 rounded-xl"
+            >
+              Ver cobrados (0)
+            </button>
+          </div>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 mb-2">
+            <input id="fiado-cliente" type="text" maxlength="100" placeholder="Nombre del cliente" class="border rounded-xl px-3 py-2 text-sm" />
+            <input id="fiado-tel" type="text" maxlength="25" placeholder="WhatsApp (ej. 098... o 59398...)" class="border rounded-xl px-3 py-2 text-sm" />
+          </div>
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-2 mb-3">
+            <input id="fiado-detalle" type="text" maxlength="140" placeholder="Concepto o detalle (ej. productos, servicio, adelanto)" class="sm:col-span-2 border rounded-xl px-3 py-2 text-sm" />
+            <input id="fiado-monto" type="number" step="0.01" min="0.01" max="1000000" placeholder="Monto USD" class="border rounded-xl px-3 py-2 text-sm" />
+          </div>
+          <button type="button" onclick="agregarFiado()" class="w-full bg-amber-500 hover:bg-amber-600 text-white font-semibold py-2 rounded-xl text-sm mb-3">
+            Anotar fiado
+          </button>
+          <ul id="lista-fiados" class="divide-y text-sm">
+            <li class="py-3 text-slate-400 text-center">No hay fiados pendientes.</li>
+          </ul>
+
+          <div id="contenedor-toggle-fiados" class="hidden mt-3 text-center">
+            <button
+              type="button"
+              id="btn-toggle-fiados"
+              onclick="alternarVerTodosFiados()"
+              class="text-xs font-semibold text-amber-800 hover:text-amber-900 bg-amber-50 hover:bg-amber-100 px-3 py-1.5 rounded-xl"
+            >
+              Ver todos
+            </button>
+          </div>
+        </section>
+      </div>
+
+      <!-- ================= PESTAÑA SECUNDARIA: INVENTARIO ================= -->
+      <div id="vista-inventario" class="hidden">
+        <section id="modulo-inventario" class="bg-white rounded-2xl p-4 shadow mb-4 border border-emerald-100">
+          <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+            <div>
+              <h2 class="font-semibold text-slate-800">Piezas e Inventario</h2>
+              <p class="text-[11px] text-slate-500">Suma de stock, edición rápida y descuento automático en ventas</p>
+            </div>
+            <div class="flex items-center gap-2 w-full sm:w-auto">
+              <input
+                id="buscar-pieza"
+                type="text"
+                oninput="renderInventario()"
+                placeholder="Buscar pieza..."
+                class="border rounded-xl px-3 py-1.5 text-xs bg-slate-50 flex-1 sm:w-40"
+              />
+              <button
+                type="button"
+                id="btn-toggle-inventario"
+                onclick="alternarVerInventario()"
+                class="text-xs font-semibold text-emerald-700 hover:text-emerald-800 bg-emerald-50 hover:bg-emerald-100 px-3 py-1.5 rounded-xl whitespace-nowrap"
+              >
+                Ver piezas (0)
+              </button>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-3 gap-2 mb-3">
+            <div class="bg-slate-50 border border-slate-200 rounded-xl p-2.5 text-center">
+              <p class="text-[11px] text-slate-500">Tipos de piezas</p>
+              <p id="inv-total-items" class="text-base font-bold text-slate-800">0</p>
+            </div>
+            <div class="bg-emerald-50 border border-emerald-200 rounded-xl p-2.5 text-center">
+              <p class="text-[11px] text-emerald-700">Unidades en stock</p>
+              <p id="inv-total-unidades" class="text-base font-bold text-emerald-800">0</p>
+            </div>
+            <div class="bg-amber-50 border border-amber-200 rounded-xl p-2.5 text-center">
+              <p class="text-[11px] text-amber-700">Stock bajo</p>
+              <p id="inv-stock-bajo" class="text-base font-bold text-amber-800">0</p>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 mb-2">
+            <input id="pieza-nombre" type="text" maxlength="100" placeholder="Nombre de pieza (ej. Pantalla iPhone 11)" class="border rounded-xl px-3 py-2 text-sm" />
+            <input id="pieza-categoria" type="text" maxlength="50" placeholder="Categoría (ej. Repuesto, Accesorio)" class="border rounded-xl px-3 py-2 text-sm" />
+          </div>
+          <div class="grid grid-cols-2 sm:grid-cols-4 gap-2 mb-3">
+            <input id="pieza-cantidad" type="number" step="1" min="1" max="100000" placeholder="Cantidad (+)" class="border rounded-xl px-3 py-2 text-sm" />
+            <input id="pieza-minimo" type="number" step="1" min="0" max="10000" placeholder="Mín. alerta (2)" class="border rounded-xl px-3 py-2 text-sm" />
+            <input id="pieza-costo" type="number" step="0.01" min="0" max="1000000" placeholder="Costo $" class="border rounded-xl px-3 py-2 text-sm" />
+            <input id="pieza-venta" type="number" step="0.01" min="0" max="1000000" placeholder="Venta $" class="border rounded-xl px-3 py-2 text-sm" />
+          </div>
+
+          <button type="button" onclick="guardarOSumarPieza()" class="w-full bg-emerald-600 hover:bg-emerald-700 text-white font-semibold py-2 rounded-xl text-sm">
+            Guardar / Sumar pieza al stock
+          </button>
+
+          <div id="contenedor-lista-inventario" class="hidden mt-3 border-t border-slate-100 pt-2">
+            <ul id="lista-inventario" class="divide-y text-sm">
+              <li class="py-3 text-slate-400 text-center">Aún no hay piezas registradas en el inventario.</li>
+            </ul>
+          </div>
+        </section>
+      </div>
+
+      <!-- ================= PESTAÑA CONFIGURACIÓN ================= -->
+      <div id="vista-configuracion" class="hidden space-y-4">
+        <section class="bg-white rounded-2xl p-4 shadow">
+          <h2 class="font-semibold text-slate-800 mb-1">Configuración — Número de teléfono</h2>
+          <p class="text-xs text-slate-500 mb-3">
+            Actualiza tu número de teléfono o WhatsApp de contacto (ej. 098... o 59398...).
+          </p>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 mb-2">
+            <input
+              id="cfg-negocio"
+              type="text"
+              maxlength="100"
+              placeholder="Nombre del negocio"
+              class="border rounded-xl px-3 py-2 text-sm"
+            />
+            <input
+              id="cfg-telefono"
+              type="text"
+              maxlength="25"
+              placeholder="Teléfono / WhatsApp (ej. 098...)"
+              class="border rounded-xl px-3 py-2 text-sm"
+            />
+          </div>
           <button
             type="button"
-            id="btn-toggle-movimientos"
-            onclick="alternarVerTodosMovimientos()"
-            class="text-xs font-semibold text-emerald-700 hover:text-emerald-800 bg-emerald-50 hover:bg-emerald-100 px-3 py-1.5 rounded-xl"
+            onclick="guardarConfigTelefono()"
+            class="w-full bg-emerald-600 hover:bg-emerald-700 text-white font-semibold py-2 rounded-xl text-sm"
           >
-            Ver todos
+            Guardar teléfono y negocio
           </button>
-        </div>
-      </section>
+          <p id="cfg-tel-msg" class="text-xs text-slate-500 mt-2"></p>
+        </section>
 
-      <!-- Control de Fiados -->
-      <section class="bg-white rounded-2xl p-4 shadow mb-4">
-        <h2 class="font-semibold text-slate-800 mb-3">Fiados / Por cobrar</h2>
-        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 mb-2">
-          <input id="fiado-cliente" type="text" maxlength="100" placeholder="Nombre del cliente" class="border rounded-xl px-3 py-2 text-sm" />
-          <input id="fiado-tel" type="text" maxlength="25" placeholder="WhatsApp (ej. 098... o 59398...)" class="border rounded-xl px-3 py-2 text-sm" />
-        </div>
-        <div class="grid grid-cols-1 sm:grid-cols-3 gap-2 mb-3">
-          <input id="fiado-detalle" type="text" maxlength="140" placeholder="Concepto o detalle (ej. productos, servicio, adelanto)" class="sm:col-span-2 border rounded-xl px-3 py-2 text-sm" />
-          <input id="fiado-monto" type="number" step="0.01" min="0.01" max="1000000" placeholder="Monto USD" class="border rounded-xl px-3 py-2 text-sm" />
-        </div>
-        <button type="button" onclick="agregarFiado()" class="w-full bg-amber-500 hover:bg-amber-600 text-white font-semibold py-2 rounded-xl text-sm mb-3">
-          Anotar fiado
-        </button>
-        <ul id="lista-fiados" class="divide-y text-sm">
-          <li class="py-3 text-slate-400 text-center">No hay fiados pendientes.</li>
-        </ul>
-      </section>
+        <section class="bg-white rounded-2xl p-4 shadow">
+          <h2 class="font-semibold text-slate-800 mb-1">Configuración — Correo electrónico</h2>
+          <p class="text-xs text-slate-500 mb-3">
+            Si cambias de correo, recibirás un enlace de confirmación para validar la nueva dirección.
+          </p>
+          <div class="mb-2">
+            <input
+              id="cfg-email"
+              type="email"
+              placeholder="Nuevo correo electrónico"
+              class="w-full border rounded-xl px-3 py-2 text-sm"
+            />
+          </div>
+          <button
+            type="button"
+            onclick="actualizarCorreoCuenta()"
+            class="w-full bg-slate-800 hover:bg-slate-900 text-white font-semibold py-2 rounded-xl text-sm"
+          >
+            Actualizar correo
+          </button>
+          <p id="cfg-email-msg" class="text-xs text-slate-500 mt-2"></p>
+        </section>
+
+        <section class="bg-white rounded-2xl p-4 shadow">
+          <h2 class="font-semibold text-slate-800 mb-1">Configuración — Contraseña</h2>
+          <p class="text-xs text-slate-500 mb-3">
+            Elige una contraseña nueva de al menos 6 caracteres.
+          </p>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 mb-2">
+            <input
+              id="cfg-password-nueva"
+              type="password"
+              placeholder="Nueva contraseña (mín. 6)"
+              class="border rounded-xl px-3 py-2 text-sm"
+            />
+            <input
+              id="cfg-password-confirmar"
+              type="password"
+              placeholder="Confirmar contraseña"
+              class="border rounded-xl px-3 py-2 text-sm"
+            />
+          </div>
+          <button
+            type="button"
+            onclick="actualizarContrasenaCuenta()"
+            class="w-full bg-slate-800 hover:bg-slate-900 text-white font-semibold py-2 rounded-xl text-sm"
+          >
+            Cambiar contraseña
+          </button>
+          <p id="cfg-pass-msg" class="text-xs text-slate-500 mt-2"></p>
+        </section>
+      </div>
 
       <!-- Plan Pro -->
       <section id="seccion-planes" class="hidden bg-slate-900 text-white rounded-2xl p-4 shadow">
@@ -226,14 +586,26 @@
     let supabaseClient = null;
     let usuarioActivo = null;
     let perfilNegocio = null;
+    let pestanaActiva = 'caja';
+    let periodoResumen = 'dia';
+    let menuMensualAbierto = false;
+    let mostrarMovimientosDelMes = false;
+    let filtrarFiadosPorMes = false;
     let mostrarTodosMovimientos = false;
+    let mostrarTodosFiados = false;
+    let mostrarCancelados = false;
+    let historialAbiertoPorFiado = {};
+    let mostrarListaInventario = false;
     let authListenerRegistrado = false;
-    const LIMITE_MOVIMIENTOS_VISIBLES = 10;
+    const LIMITE_MOVIMIENTOS_VISIBLES = 5;
+    const LIMITE_FIADOS_VISIBLES = 5;
     const MONTO_MAXIMO_USD = 1000000;
 
     let estado = {
       movimientos: [],
-      fiados: []
+      fiados: [],
+      abonos: [],
+      inventario: []
     };
 
     function normalizarMontoUsd(valor) {
@@ -244,15 +616,378 @@
       return Math.round(num * 100) / 100;
     }
 
+    function normalizarMontoNoNegativoUsd(valor, fallback = 0) {
+      if (valor === '' || valor === null || valor === undefined) return fallback;
+      const num = Number(valor);
+      if (!Number.isFinite(num) || num < 0 || num > MONTO_MAXIMO_USD) {
+        return null;
+      }
+      return Math.round(num * 100) / 100;
+    }
+
+    function normalizarEnteroPositivo(valor, fallback = null) {
+      if (valor === '' || valor === null || valor === undefined) return fallback;
+      const num = Number(valor);
+      if (!Number.isInteger(num) || num <= 0 || num > 100000) return null;
+      return num;
+    }
+
+    function normalizarEnteroNoNegativo(valor, fallback = 0) {
+      if (valor === '' || valor === null || valor === undefined) return fallback;
+      const num = Number(valor);
+      if (!Number.isInteger(num) || num < 0 || num > 100000) return null;
+      return num;
+    }
+
     function limpiarEstadoLocalEnMemoria() {
-      colapsarListaMovimientos();
+      colapsarListasPlegables();
+      pestanaActiva = 'caja';
+      periodoResumen = 'dia';
+      menuMensualAbierto = false;
+      mostrarMovimientosDelMes = false;
+      filtrarFiadosPorMes = false;
+      mostrarCancelados = false;
+      historialAbiertoPorFiado = {};
       estado.movimientos = [];
       estado.fiados = [];
+      estado.abonos = [];
+      estado.inventario = [];
       localStorage.removeItem('micaja_ec_estado');
     }
 
     function colapsarListaMovimientos() {
       mostrarTodosMovimientos = false;
+    }
+
+    function colapsarListasPlegables() {
+      mostrarTodosMovimientos = false;
+      mostrarTodosFiados = false;
+      mostrarListaInventario = false;
+    }
+
+    function alternarVerCancelados() {
+      if (!verificarAccesoActivo()) return;
+      mostrarCancelados = !mostrarCancelados;
+      mostrarTodosFiados = false;
+      renderTodo();
+    }
+
+    function alternarHistorialFiado(fiadoId) {
+      if (!verificarAccesoActivo()) return;
+      const key = String(fiadoId);
+      historialAbiertoPorFiado[key] = !historialAbiertoPorFiado[key];
+      renderTodo();
+    }
+
+    function obtenerAbonosDeFiado(fiadoId) {
+      if (!Array.isArray(estado.abonos)) return [];
+      const fiadoObj = estado.fiados.find((f) => String(f.id) === String(fiadoId));
+      const localRef = fiadoObj && fiadoObj.local_ref ? String(fiadoObj.local_ref) : '';
+      return estado.abonos.filter((a) => {
+        const refAbono = String(a.fiado_local_id ?? a.movimiento_id ?? '');
+        if (refAbono && refAbono === String(fiadoId)) return true;
+        if (localRef && a.fiado_local_ref && String(a.fiado_local_ref) === localRef) return true;
+        return false;
+      });
+    }
+
+    function formatearFechaHoraAbono(abono) {
+      const raw = abono && abono.fecha_abono ? String(abono.fecha_abono) : '';
+      if (!raw) return '';
+      const fecha = new Date(raw);
+      if (Number.isNaN(fecha.getTime())) return raw;
+      const d = fecha.toLocaleDateString('es-EC', { day: '2-digit', month: '2-digit', year: 'numeric' });
+      const h = fecha.toLocaleTimeString('es-EC', { hour: '2-digit', minute: '2-digit' });
+      return `${d} · ${h}`;
+    }
+
+    function setMensajeConfig(elementId, texto, tipo) {
+      const el = document.getElementById(elementId);
+      if (!el) return;
+      el.textContent = texto || '';
+      el.className = 'text-xs mt-2';
+      if (tipo === 'error') {
+        el.classList.add('text-rose-600', 'font-medium');
+      } else if (tipo === 'exito') {
+        el.classList.add('text-emerald-700', 'font-medium');
+      } else {
+        el.classList.add('text-slate-500');
+      }
+    }
+
+    function cargarCamposConfiguracion() {
+      const inputNegocio = document.getElementById('cfg-negocio');
+      const inputTel = document.getElementById('cfg-telefono');
+      const inputEmail = document.getElementById('cfg-email');
+      const inputPassNueva = document.getElementById('cfg-password-nueva');
+      const inputPassConfirmar = document.getElementById('cfg-password-confirmar');
+
+      const telActual =
+        (perfilNegocio && perfilNegocio.telefono) ||
+        (usuarioActivo && usuarioActivo.user_metadata && usuarioActivo.user_metadata.telefono) ||
+        '';
+
+      if (inputNegocio) {
+        inputNegocio.value = (perfilNegocio && perfilNegocio.nombre_negocio) || '';
+      }
+      if (inputTel) {
+        inputTel.value = telActual;
+      }
+      if (inputEmail) {
+        inputEmail.value = (usuarioActivo && usuarioActivo.email) || '';
+      }
+      if (inputPassNueva) inputPassNueva.value = '';
+      if (inputPassConfirmar) inputPassConfirmar.value = '';
+    }
+
+    async function guardarConfigTelefono() {
+      if (!verificarAccesoActivo()) return;
+
+      const inputNegocio = document.getElementById('cfg-negocio');
+      const inputTel = document.getElementById('cfg-telefono');
+      const nombreNegocio = (inputNegocio ? inputNegocio.value : '').trim() || 'Mi Negocio';
+      const telRaw = (inputTel ? inputTel.value : '').trim();
+      const telNormalizado = normalizarTelefonoWhatsApp(telRaw);
+
+      if (telRaw && !esTelefonoWhatsAppValido(telNormalizado)) {
+        setMensajeConfig(
+          'cfg-tel-msg',
+          'Ingresa un número válido de Ecuador (ej. 0987654321 o 593987654321) o déjalo vacío.',
+          'error'
+        );
+        return;
+      }
+
+      const telefonoFinal = telNormalizado || '';
+      if (inputTel && telefonoFinal) {
+        inputTel.value = telefonoFinal;
+      }
+
+      perfilNegocio = {
+        ...(perfilNegocio || { id: usuarioActivo.id, plan: 'gratis' }),
+        nombre_negocio: nombreNegocio,
+        telefono: telefonoFinal
+      };
+
+      const subtitulo = document.getElementById('subtitulo-negocio');
+      if (subtitulo) subtitulo.textContent = nombreNegocio;
+
+      if (supabaseClient && usuarioActivo) {
+        await supabaseClient.auth.updateUser({
+          data: {
+            nombre_negocio: nombreNegocio,
+            telefono: telefonoFinal
+          }
+        });
+
+        let { error: errUp } = await supabaseClient
+          .from('negocios')
+          .upsert({
+            id: usuarioActivo.id,
+            nombre_negocio: nombreNegocio,
+            telefono: telefonoFinal,
+            plan: perfilNegocio.plan || 'gratis'
+          });
+
+        if (errUp && String(errUp.message || '').toLowerCase().includes('telefono')) {
+          const fallback = await supabaseClient
+            .from('negocios')
+            .upsert({
+              id: usuarioActivo.id,
+              nombre_negocio: nombreNegocio,
+              plan: perfilNegocio.plan || 'gratis'
+            });
+          errUp = fallback.error;
+        }
+
+        if (errUp) {
+          console.error('Error guardando configuración del negocio:', errUp);
+          setMensajeConfig('cfg-tel-msg', 'Se guardó localmente, pero hubo un aviso al sincronizar con la nube.', 'error');
+          return;
+        }
+      }
+
+      setMensajeConfig('cfg-tel-msg', 'Teléfono y datos del negocio actualizados correctamente.', 'exito');
+    }
+
+    async function actualizarCorreoCuenta() {
+      if (!verificarAccesoActivo()) return;
+      const inputEmail = document.getElementById('cfg-email');
+      const nuevoEmail = (inputEmail ? inputEmail.value : '').trim();
+
+      if (!nuevoEmail || !nuevoEmail.includes('@') || !nuevoEmail.includes('.')) {
+        setMensajeConfig('cfg-email-msg', 'Ingresa un correo electrónico válido.', 'error');
+        return;
+      }
+
+      if (usuarioActivo && nuevoEmail.toLowerCase() === String(usuarioActivo.email || '').toLowerCase()) {
+        setMensajeConfig('cfg-email-msg', 'Ese ya es tu correo actual.', 'info');
+        return;
+      }
+
+      if (!supabaseClient) {
+        setMensajeConfig('cfg-email-msg', 'No hay conexión activa con Supabase.', 'error');
+        return;
+      }
+
+      const { data, error } = await supabaseClient.auth.updateUser({ email: nuevoEmail });
+      if (error) {
+        setMensajeConfig('cfg-email-msg', 'No se pudo actualizar el correo: ' + error.message, 'error');
+        return;
+      }
+
+      if (data && data.user) {
+        usuarioActivo = data.user;
+      }
+
+      setMensajeConfig(
+        'cfg-email-msg',
+        'Solicitud enviada. Revisa tu correo y acepta el enlace de confirmación para completar el cambio.',
+        'exito'
+      );
+    }
+
+    async function actualizarContrasenaCuenta() {
+      if (!verificarAccesoActivo()) return;
+      const inputNueva = document.getElementById('cfg-password-nueva');
+      const inputConfirmar = document.getElementById('cfg-password-confirmar');
+      const nuevaPass = inputNueva ? inputNueva.value : '';
+      const confirmarPass = inputConfirmar ? inputConfirmar.value : '';
+
+      if (!nuevaPass || nuevaPass.length < 6) {
+        setMensajeConfig('cfg-pass-msg', 'La nueva contraseña debe tener al menos 6 caracteres.', 'error');
+        return;
+      }
+
+      if (nuevaPass !== confirmarPass) {
+        setMensajeConfig('cfg-pass-msg', 'Las contraseñas no coinciden.', 'error');
+        return;
+      }
+
+      if (!supabaseClient) {
+        setMensajeConfig('cfg-pass-msg', 'No hay conexión activa con Supabase.', 'error');
+        return;
+      }
+
+      const { error } = await supabaseClient.auth.updateUser({ password: nuevaPass });
+      if (error) {
+        setMensajeConfig('cfg-pass-msg', 'No se pudo cambiar la contraseña: ' + error.message, 'error');
+        return;
+      }
+
+      if (inputNueva) inputNueva.value = '';
+      if (inputConfirmar) inputConfirmar.value = '';
+      setMensajeConfig('cfg-pass-msg', 'Contraseña actualizada correctamente.', 'exito');
+    }
+
+    function cambiarPestana(nuevaPestana) {
+      if (!verificarAccesoActivo()) return;
+      if (nuevaPestana === 'inventario') {
+        pestanaActiva = 'inventario';
+      } else if (nuevaPestana === 'configuracion') {
+        pestanaActiva = 'configuracion';
+      } else {
+        pestanaActiva = 'caja';
+      }
+
+      const tabCaja = document.getElementById('tab-caja');
+      const tabInventario = document.getElementById('tab-inventario');
+      const tabConfig = document.getElementById('tab-configuracion');
+
+      const vistaCaja = document.getElementById('vista-caja');
+      const vistaInventario = document.getElementById('vista-inventario');
+      const vistaConfig = document.getElementById('vista-configuracion');
+
+      const claseInactiva = 'py-2 px-2 rounded-xl text-xs sm:text-sm font-semibold text-slate-600 hover:bg-slate-100 transition';
+      const claseActiva = 'py-2 px-2 rounded-xl text-xs sm:text-sm font-semibold bg-emerald-700 text-white transition';
+
+      if (tabCaja) tabCaja.className = pestanaActiva === 'caja' ? claseActiva : claseInactiva;
+      if (tabInventario) tabInventario.className = pestanaActiva === 'inventario' ? claseActiva : claseInactiva;
+      if (tabConfig) tabConfig.className = pestanaActiva === 'configuracion' ? claseActiva : claseInactiva;
+
+      if (vistaCaja) vistaCaja.classList.toggle('hidden', pestanaActiva !== 'caja');
+      if (vistaInventario) vistaInventario.classList.toggle('hidden', pestanaActiva !== 'inventario');
+      if (vistaConfig) vistaConfig.classList.toggle('hidden', pestanaActiva !== 'configuracion');
+
+      if (pestanaActiva === 'inventario') {
+        renderInventario();
+      } else if (pestanaActiva === 'configuracion') {
+        cargarCamposConfiguracion();
+      }
+    }
+
+    function cambiarPeriodoResumen(nuevoPeriodo) {
+      if (!verificarAccesoActivo()) return;
+      if (nuevoPeriodo !== 'dia' && nuevoPeriodo !== 'semana' && nuevoPeriodo !== 'mes') return;
+      periodoResumen = nuevoPeriodo;
+      actualizarEstilosPeriodoResumen();
+      renderTodo();
+    }
+
+    function actualizarEstilosPeriodoResumen() {
+      const botones = {
+        dia: document.getElementById('btn-periodo-dia'),
+        semana: document.getElementById('btn-periodo-semana'),
+        mes: document.getElementById('btn-periodo-mes')
+      };
+      ['dia', 'semana', 'mes'].forEach((key) => {
+        const btn = botones[key];
+        if (!btn) return;
+        if (key === periodoResumen) {
+          btn.className = 'px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-emerald-600 text-white';
+        } else {
+          btn.className = 'px-2.5 py-1 rounded-lg text-[11px] font-medium text-slate-600 hover:bg-slate-100';
+        }
+      });
+    }
+
+    function parsearFechaLocal(fechaIso) {
+      const partes = String(fechaIso || '').split('-').map(Number);
+      if (partes.length !== 3 || partes.some(Number.isNaN)) return null;
+      return new Date(partes[0], partes[1] - 1, partes[2], 12, 0, 0);
+    }
+
+    function perteneceAPeriodo(fechaMovIso, fechaBaseIso, periodo) {
+      const hoy = obtenerFechaHoyLocal();
+      const movStr = fechaMovIso || hoy;
+      const baseStr = fechaBaseIso || hoy;
+
+      if (periodo === 'mes') {
+        return movStr.slice(0, 7) === baseStr.slice(0, 7);
+      }
+
+      if (periodo === 'semana') {
+        const dMov = parsearFechaLocal(movStr);
+        const dBase = parsearFechaLocal(baseStr);
+        if (!dMov || !dBase) return movStr === baseStr;
+        const diffDias = Math.round((dBase.getTime() - dMov.getTime()) / 86400000);
+        return diffDias >= 0 && diffDias < 7;
+      }
+
+      return movStr === baseStr;
+    }
+
+    function calcularMetricasPorMetodo(movimientosLista) {
+      const res = {
+        efectivoIn: 0,
+        efectivoOut: 0,
+        transfIn: 0,
+        transfOut: 0
+      };
+      (Array.isArray(movimientosLista) ? movimientosLista : []).forEach((m) => {
+        const monto = Number(m.monto || 0);
+        const esTransf = String(m.metodo || '').toLowerCase().includes('transf');
+        if (m.tipo === 'venta') {
+          if (esTransf) res.transfIn += monto;
+          else res.efectivoIn += monto;
+        } else if (m.tipo === 'gasto') {
+          if (esTransf) res.transfOut += monto;
+          else res.efectivoOut += monto;
+        }
+      });
+      res.efectivoNeto = res.efectivoIn - res.efectivoOut;
+      res.transfNeto = res.transfIn - res.transfOut;
+      return res;
     }
 
     function actualizarBloqueoApp() {
@@ -313,7 +1048,7 @@
       }
     }
 
-    function mostrarAvisoNube(texto) {
+    function mostrarAvisoNube(texto, variante = 'error') {
       const box = document.getElementById('estado-nube');
       if (!box) return;
       if (!texto) {
@@ -322,6 +1057,12 @@
         return;
       }
       box.textContent = texto;
+      box.className = 'text-xs rounded-xl px-3 py-2 mb-3 border ';
+      if (variante === 'confirmacion') {
+        box.className += 'bg-emerald-50 border-emerald-200 text-emerald-800 font-medium';
+      } else {
+        box.className += 'bg-rose-50 border-rose-200 text-rose-800';
+      }
       box.classList.remove('hidden');
     }
 
@@ -373,6 +1114,14 @@
       return telNormalizado.length >= 10 && telNormalizado.length <= 15;
     }
 
+    function formatearNumeroLlamada(telNormalizado) {
+      if (!telNormalizado) return '';
+      if (telNormalizado.startsWith('593')) {
+        return '+' + telNormalizado;
+      }
+      return telNormalizado;
+    }
+
     function abrirEnlaceWhatsApp(url) {
       const enlace = document.createElement('a');
       enlace.href = url;
@@ -383,19 +1132,107 @@
       document.body.removeChild(enlace);
     }
 
+    function sincronizarControlesFecha() {
+      const inputFecha = document.getElementById('filtro-fecha');
+      const inputMes = document.getElementById('filtro-mes');
+      if (inputFecha && fechaSeleccionada) {
+        inputFecha.value = fechaSeleccionada;
+      }
+      if (inputMes && fechaSeleccionada) {
+        inputMes.value = fechaSeleccionada.slice(0, 7);
+      }
+    }
+
     function cambiarFechaConsulta(nuevaFecha) {
       if (!verificarAccesoActivo()) return;
       fechaSeleccionada = nuevaFecha || obtenerFechaHoyLocal();
+      mostrarMovimientosDelMes = false;
+      sincronizarControlesFecha();
       colapsarListaMovimientos();
       renderTodo();
+    }
+
+    function cambiarMesConsulta(nuevoMes) {
+      if (!verificarAccesoActivo()) return;
+      const hoy = obtenerFechaHoyLocal();
+      if (!nuevoMes || !/^\d{4}-\d{2}$/.test(nuevoMes)) {
+        fechaSeleccionada = hoy;
+      } else if (nuevoMes === hoy.slice(0, 7)) {
+        fechaSeleccionada = hoy;
+      } else {
+        const partes = nuevoMes.split('-').map(Number);
+        const ultimoDia = new Date(partes[0], partes[1], 0).getDate();
+        const diaElegido = Math.min(28, ultimoDia);
+        fechaSeleccionada = `${nuevoMes}-${String(diaElegido).padStart(2, '0')}`;
+      }
+      periodoResumen = 'mes';
+      actualizarEstilosPeriodoResumen();
+      sincronizarControlesFecha();
+      colapsarListaMovimientos();
+      renderTodo();
+      marcarUsoVistaSecundaria();
+    }
+
+    function alternarMenuMensual() {
+      if (!verificarAccesoActivo()) return;
+      menuMensualAbierto = !menuMensualAbierto;
+      if (!menuMensualAbierto) {
+        mostrarMovimientosDelMes = false;
+      }
+      renderTodo();
+      marcarUsoVistaSecundaria();
+    }
+
+    function alternarVerMovimientosMes() {
+      if (!verificarAccesoActivo()) return;
+      mostrarMovimientosDelMes = !mostrarMovimientosDelMes;
+      if (mostrarMovimientosDelMes) {
+        periodoResumen = 'mes';
+        actualizarEstilosPeriodoResumen();
+      } else if (periodoResumen === 'mes') {
+        periodoResumen = 'dia';
+        actualizarEstilosPeriodoResumen();
+      }
+      colapsarListaMovimientos();
+      renderTodo();
+      marcarUsoVistaSecundaria();
+    }
+
+    function alternarFiltroFiadosMes() {
+      if (!verificarAccesoActivo()) return;
+      filtrarFiadosPorMes = !filtrarFiadosPorMes;
+      mostrarTodosFiados = false;
+      renderTodo();
+      marcarUsoVistaSecundaria();
+    }
+
+    function esMovimientoBloqueado(movimiento) {
+      const hoy = obtenerFechaHoyLocal();
+      const fechaMov = String((movimiento && movimiento.fecha) || hoy);
+      return fechaMov < hoy;
+    }
+
+    function obtenerPosicionEnDia(movimiento, listaMovimientos) {
+      const hoy = obtenerFechaHoyLocal();
+      const fechaMov = String((movimiento && movimiento.fecha) || hoy);
+      const mismosDia = (Array.isArray(listaMovimientos) ? listaMovimientos : []).filter(function(item) {
+        return String((item && item.fecha) || hoy) === fechaMov;
+      });
+      const idx = mismosDia.findIndex(function(item) {
+        if (movimiento && movimiento.id !== undefined && movimiento.id !== null && item && item.id !== undefined && item.id !== null) {
+          return String(item.id) === String(movimiento.id);
+        }
+        return item === movimiento;
+      });
+      return idx >= 0 ? idx + 1 : 1;
     }
 
     function irAHoy() {
       if (!verificarAccesoActivo()) return;
       fechaSeleccionada = obtenerFechaHoyLocal();
+      mostrarMovimientosDelMes = false;
       colapsarListaMovimientos();
-      const inputFecha = document.getElementById('filtro-fecha');
-      if (inputFecha) inputFecha.value = fechaSeleccionada;
+      sincronizarControlesFecha();
       renderTodo();
     }
 
@@ -403,6 +1240,18 @@
       if (!verificarAccesoActivo()) return;
       mostrarTodosMovimientos = !mostrarTodosMovimientos;
       renderTodo();
+    }
+
+    function alternarVerTodosFiados() {
+      if (!verificarAccesoActivo()) return;
+      mostrarTodosFiados = !mostrarTodosFiados;
+      renderTodo();
+    }
+
+    function alternarVerInventario() {
+      if (!verificarAccesoActivo()) return;
+      mostrarListaInventario = !mostrarListaInventario;
+      renderInventario();
     }
 
     function iniciarSupabase() {
@@ -421,6 +1270,8 @@
                 usuarioActivo = null;
                 perfilNegocio = null;
                 limpiarEstadoLocalEnMemoria();
+                cambiarPestana('caja');
+                actualizarEstilosPeriodoResumen();
                 renderTodo();
                 actualizarBloqueoApp();
                 document.getElementById('auth-logged-out').classList.remove('hidden');
@@ -428,6 +1279,11 @@
                 document.getElementById('subtitulo-negocio').textContent = 'Inicia sesión para comenzar';
                 document.getElementById('badge-plan').textContent = 'PLAN GRATIS';
               }
+            } else if (event === 'USER_UPDATED' && session.user) {
+              usuarioActivo = session.user;
+              const elUsuario = document.getElementById('usuario-actual');
+              if (elUsuario) elUsuario.textContent = usuarioActivo.email;
+              cargarCamposConfiguracion();
             }
           });
         }
@@ -481,7 +1337,31 @@
       });
 
       if (error) {
+        const msgErr = (error.message || '').toLowerCase();
+        if (msgErr.includes('already registered') || msgErr.includes('user already exists')) {
+          localStorage.removeItem('micaja_ec_negocio_pendiente');
+          if (modoRegistro) {
+            alternarModoAuth();
+          }
+          mostrarMensajeAuth(
+            'Este correo (' + email + ') ya está registrado en la app. Inicia sesión con tu contraseña.',
+            'error'
+          );
+          return;
+        }
         mostrarMensajeAuth('No se pudo crear la cuenta: ' + error.message, 'error');
+        return;
+      }
+
+      if (data.user && Array.isArray(data.user.identities) && data.user.identities.length === 0) {
+        localStorage.removeItem('micaja_ec_negocio_pendiente');
+        if (modoRegistro) {
+          alternarModoAuth();
+        }
+        mostrarMensajeAuth(
+          'Este correo (' + email + ') ya está registrado en la app. Inicia sesión con tu contraseña.',
+          'error'
+        );
         return;
       }
 
@@ -534,10 +1414,7 @@
     }
 
     document.addEventListener('DOMContentLoaded', function() {
-      const inputFecha = document.getElementById('filtro-fecha');
-      if (inputFecha && !inputFecha.value) {
-        inputFecha.value = fechaSeleccionada;
-      }
+      sincronizarControlesFecha();
 
       const passInput = document.getElementById('auth-password');
       if (passInput) {
@@ -596,6 +1473,12 @@
       const inputFecha = document.getElementById('filtro-fecha');
       if (inputFecha) inputFecha.value = fechaSeleccionada;
 
+      setMensajeConfig('cfg-tel-msg', '', 'info');
+      setMensajeConfig('cfg-email-msg', '', 'info');
+      setMensajeConfig('cfg-pass-msg', '', 'info');
+
+      cambiarPestana('caja');
+      actualizarEstilosPeriodoResumen();
       renderTodo();
       actualizarBloqueoApp();
       mostrarAvisoNube('');
@@ -670,11 +1553,26 @@
       }
 
       if (perfil) {
-        perfilNegocio = perfil;
-        document.getElementById('subtitulo-negocio').textContent = perfil.nombre_negocio;
+        perfilNegocio = {
+          ...perfil,
+          telefono:
+            perfil.telefono ||
+            (usuarioActivo.user_metadata && usuarioActivo.user_metadata.telefono) ||
+            ''
+        };
+        document.getElementById('subtitulo-negocio').textContent = perfilNegocio.nombre_negocio;
         document.getElementById('badge-plan').textContent =
-          (perfil.plan || 'gratis').toUpperCase() === 'PRO' ? 'PLAN PRO' : 'PLAN GRATIS';
+          (perfilNegocio.plan || 'gratis').toUpperCase() === 'PRO' ? 'PLAN PRO' : 'PLAN GRATIS';
+      } else {
+        perfilNegocio = {
+          id: usuarioActivo.id,
+          nombre_negocio: (usuarioActivo.user_metadata && usuarioActivo.user_metadata.nombre_negocio) || 'Mi Negocio',
+          telefono: (usuarioActivo.user_metadata && usuarioActivo.user_metadata.telefono) || '',
+          plan: 'gratis'
+        };
       }
+
+      cargarCamposConfiguracion();
 
       const { data: rows, error: errorRows } = await supabaseClient
         .from('movimientos')
@@ -696,9 +1594,45 @@
         estado.fiados = rows
           .filter((r) => r.tipo === 'fiado')
           .map((r) => ({ ...r.datos, id: r.id }));
-        guardarLocal();
-        renderTodo();
       }
+
+      await cargarAbonosNube();
+      await cargarInventarioNube();
+      guardarLocal();
+      cambiarPestana('caja');
+      actualizarEstilosPeriodoResumen();
+      renderTodo();
+    }
+
+    async function cargarAbonosNube() {
+      if (!supabaseClient || !usuarioActivo) return;
+      const { data, error } = await supabaseClient
+        .from('abonos_fiados')
+        .select('*')
+        .eq('negocio_id', usuarioActivo.id)
+        .order('id', { ascending: false });
+
+      if (error) {
+        console.error('Error cargando abonos_fiados:', error);
+        return;
+      }
+      estado.abonos = Array.isArray(data) ? data : [];
+    }
+
+    async function cargarInventarioNube() {
+      if (!supabaseClient || !usuarioActivo) return;
+      const { data, error } = await supabaseClient
+        .from('inventario_piezas')
+        .select('*')
+        .eq('negocio_id', usuarioActivo.id)
+        .eq('activo', true)
+        .order('id', { ascending: false });
+
+      if (error) {
+        console.error('Error cargando inventario_piezas:', error);
+        return;
+      }
+      estado.inventario = Array.isArray(data) ? data : [];
     }
 
     async function guardarMovimientoNube(tipo, datos) {
@@ -717,7 +1651,6 @@
         mostrarAvisoNube('No se pudo sincronizar con la nube. Verifica tu conexión.');
         return null;
       }
-      mostrarAvisoNube('');
       return data || null;
     }
 
@@ -731,8 +1664,6 @@
       if (error) {
         console.error('Error borrando en Supabase:', error);
         mostrarAvisoNube('No se pudo eliminar en la nube. Verifica tu conexión.');
-      } else {
-        mostrarAvisoNube('');
       }
     }
 
@@ -756,8 +1687,6 @@
       if (error) {
         console.error('Error actualizando fiado en Supabase:', error);
         mostrarAvisoNube('No se pudo actualizar el fiado en la nube. Verifica tu conexión.');
-      } else {
-        mostrarAvisoNube('');
       }
     }
 
@@ -766,48 +1695,198 @@
       localStorage.setItem('micaja_ec_estado', JSON.stringify(estado));
     }
 
-    async function agregarMovimiento() {
-      if (!verificarAccesoActivo()) return;
+    function actualizarSelectorPiezaVenta() {
+      const tipo = document.getElementById('mov-tipo')?.value || 'venta';
+      const filaPieza = document.getElementById('fila-venta-pieza');
+      const selectPieza = document.getElementById('mov-pieza-id');
+      const inputCant = document.getElementById('mov-pieza-cant');
 
-      const tipo = document.getElementById('mov-tipo').value;
-      const metodo = document.getElementById('mov-metodo').value;
-      const desc = document.getElementById('mov-desc').value.trim() || (tipo === 'venta' ? 'Venta' : 'Gasto');
-      const monto = normalizarMontoUsd(document.getElementById('mov-monto').value);
+      if (!filaPieza || !selectPieza) return;
 
-      if (monto === null) {
-        alert('Ingresa un monto válido en USD (mayor a $0.00 y hasta $1,000,000.00).');
+      if (tipo !== 'venta') {
+        filaPieza.classList.add('hidden');
+        selectPieza.value = '';
+        if (inputCant) inputCant.value = '1';
         return;
       }
 
-      const hoy = obtenerFechaHoyLocal();
-      const item = {
-        id: Date.now(),
-        tipo,
-        metodo,
-        desc,
-        monto,
-        fecha: hoy,
-        hora: new Date().toLocaleTimeString('es-EC', { hour: '2-digit', minute: '2-digit' })
-      };
+      filaPieza.classList.remove('hidden');
+      const seleccionPrevia = selectPieza.value;
+      const disponibles = (Array.isArray(estado.inventario) ? estado.inventario : []).filter(
+        (p) => Number(p.stock || 0) > 0
+      );
 
-      estado.movimientos.unshift(item);
-      fechaSeleccionada = hoy;
-      colapsarListaMovimientos();
-      const inputFecha = document.getElementById('filtro-fecha');
-      if (inputFecha) inputFecha.value = fechaSeleccionada;
+      selectPieza.innerHTML =
+        '<option value="">Venta libre / Sin descontar pieza</option>' +
+        disponibles
+          .map((p) => {
+            const ventaTxt = Number(p.precio_venta || 0) > 0 ? ` · $${Number(p.precio_venta).toFixed(2)}` : '';
+            return `<option value="${escaparHtml(String(p.id))}">${escaparHtml(p.nombre)} (${Number(p.stock)} disp.${ventaTxt})</option>`;
+          })
+          .join('');
 
-      guardarLocal();
-      renderTodo();
+      if (disponibles.some((p) => String(p.id) === String(seleccionPrevia))) {
+        selectPieza.value = seleccionPrevia;
+      } else {
+        selectPieza.value = '';
+      }
+    }
 
-      const guardado = await guardarMovimientoNube(tipo, item);
-      if (guardado && guardado.id !== undefined) {
-        item.id = guardado.id;
-        guardarLocal();
-        renderTodo();
+    function aplicarSugerenciaPiezaVenta(soloMontoSiCambiaCantidad = false) {
+      const selectPieza = document.getElementById('mov-pieza-id');
+      const inputCant = document.getElementById('mov-pieza-cant');
+      const inputDesc = document.getElementById('mov-desc');
+      const inputMonto = document.getElementById('mov-monto');
+
+      if (!selectPieza || !selectPieza.value) return;
+      const pieza = estado.inventario.find((p) => String(p.id) === String(selectPieza.value));
+      if (!pieza) return;
+
+      const cant = normalizarEnteroPositivo(inputCant ? inputCant.value : 1, 1) || 1;
+      const precioUnit = Number(pieza.precio_venta || 0);
+
+      if (!soloMontoSiCambiaCantidad && inputDesc && !inputDesc.value.trim()) {
+        inputDesc.value = cant > 1 ? `${pieza.nombre} x${cant}` : `${pieza.nombre}`;
       }
 
-      document.getElementById('mov-desc').value = '';
-      document.getElementById('mov-monto').value = '';
+      if (precioUnit > 0 && inputMonto && (!inputMonto.value.trim() || soloMontoSiCambiaCantidad)) {
+        inputMonto.value = (precioUnit * cant).toFixed(2);
+      }
+    }
+
+    let guardandoMovimientoEnCurso = false;
+
+    async function agregarMovimiento() {
+      if (!verificarAccesoActivo()) return;
+      if (guardandoMovimientoEnCurso) return;
+
+      const tipo = document.getElementById('mov-tipo').value;
+      const metodo = document.getElementById('mov-metodo').value;
+      const selectPieza = document.getElementById('mov-pieza-id');
+      const inputCant = document.getElementById('mov-pieza-cant');
+      const piezaId = tipo === 'venta' && selectPieza ? selectPieza.value : '';
+      const cantDescontar = tipo === 'venta' ? normalizarEnteroPositivo(inputCant ? inputCant.value : 1, 1) : null;
+
+      let piezaSeleccionada = null;
+      if (tipo === 'venta' && piezaId) {
+        piezaSeleccionada = estado.inventario.find((p) => String(p.id) === String(piezaId));
+        if (!piezaSeleccionada) {
+          mostrarAvisoNube('La pieza seleccionada ya no está disponible.');
+          actualizarSelectorPiezaVenta();
+          return;
+        }
+        if (cantDescontar === null) {
+          mostrarAvisoNube('Ingresa una cantidad entera positiva de piezas a descontar.');
+          return;
+        }
+        if (cantDescontar > Number(piezaSeleccionada.stock || 0)) {
+          mostrarAvisoNube(`Solo hay ${Number(piezaSeleccionada.stock || 0)} unidad(es) disponibles de "${piezaSeleccionada.nombre}".`);
+          return;
+        }
+      }
+
+      const detalleBase = document.getElementById('mov-desc').value.trim();
+      const desc =
+        detalleBase ||
+        (piezaSeleccionada
+          ? (cantDescontar > 1 ? `${piezaSeleccionada.nombre} x${cantDescontar}` : piezaSeleccionada.nombre)
+          : (tipo === 'venta' ? 'Venta' : 'Gasto'));
+
+      const monto = normalizarMontoUsd(document.getElementById('mov-monto').value);
+
+      if (monto === null) {
+        mostrarAvisoNube('Ingresa un monto válido en USD (mayor a $0.00 y hasta $1,000,000.00).');
+        return;
+      }
+
+      guardandoMovimientoEnCurso = true;
+      try {
+        const hoy = obtenerFechaHoyLocal();
+        const stockPrevio = piezaSeleccionada ? Number(piezaSeleccionada.stock || 0) : null;
+        const item = {
+          id: 'tmp_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6),
+          tipo,
+          metodo,
+          desc,
+          monto,
+          pieza_id: piezaSeleccionada ? piezaSeleccionada.id : null,
+          pieza_nombre: piezaSeleccionada ? piezaSeleccionada.nombre : null,
+          cantidad_pieza: piezaSeleccionada ? cantDescontar : null,
+          fecha: hoy,
+          hora: new Date().toLocaleTimeString('es-EC', { hour: '2-digit', minute: '2-digit' })
+        };
+
+        if (piezaSeleccionada && supabaseClient && usuarioActivo) {
+          const nuevoStock = Math.max(0, stockPrevio - cantDescontar);
+          const { data: piezaAct, error: errPieza } = await supabaseClient
+            .from('inventario_piezas')
+            .update({ stock: nuevoStock, actualizado_en: new Date().toISOString() })
+            .eq('id', piezaSeleccionada.id)
+            .eq('negocio_id', usuarioActivo.id)
+            .select()
+            .single();
+
+          if (errPieza) {
+            console.error('Error descontando pieza al vender:', errPieza);
+            mostrarAvisoNube('No se pudo descontar el stock en Supabase; la venta no fue registrada para evitar descuadres.');
+            return;
+          }
+          piezaSeleccionada.stock = piezaAct ? piezaAct.stock : nuevoStock;
+        }
+
+        const guardado = await guardarMovimientoNube(tipo, {
+          tipo: item.tipo,
+          metodo: item.metodo,
+          desc: item.desc,
+          monto: item.monto,
+          pieza_id: item.pieza_id,
+          pieza_nombre: item.pieza_nombre,
+          cantidad_pieza: item.cantidad_pieza,
+          fecha: item.fecha,
+          hora: item.hora
+        });
+
+        if (supabaseClient && usuarioActivo && (!guardado || guardado.id === undefined)) {
+          if (piezaSeleccionada && stockPrevio !== null) {
+            piezaSeleccionada.stock = stockPrevio;
+            await supabaseClient
+              .from('inventario_piezas')
+              .update({ stock: stockPrevio, actualizado_en: new Date().toISOString() })
+              .eq('id', piezaSeleccionada.id)
+              .eq('negocio_id', usuarioActivo.id);
+          }
+          mostrarAvisoNube('No se pudo guardar la venta en la nube; el stock se mantuvo intacto.');
+          return;
+        }
+
+        if (guardado && guardado.id !== undefined) {
+          item.id = guardado.id;
+        }
+
+        estado.movimientos.unshift(item);
+        fechaSeleccionada = hoy;
+        mostrarMovimientosDelMes = false;
+        colapsarListaMovimientos();
+        const inputFecha = document.getElementById('filtro-fecha');
+        if (inputFecha) inputFecha.value = fechaSeleccionada;
+
+        guardarLocal();
+        renderTodo();
+
+        document.getElementById('mov-desc').value = '';
+        document.getElementById('mov-monto').value = '';
+        if (selectPieza) selectPieza.value = '';
+        if (inputCant) inputCant.value = '1';
+        actualizarSelectorPiezaVenta();
+        mostrarAvisoNube(
+          piezaSeleccionada
+            ? `Venta guardada y descontadas ${cantDescontar} und. de "${piezaSeleccionada.nombre}".`
+            : `${tipo === 'venta' ? 'Venta' : 'Gasto'} guardado correctamente.`,
+          'confirmacion'
+        );
+      } finally {
+        guardandoMovimientoEnCurso = false;
+      }
     }
 
     async function agregarFiado() {
@@ -823,8 +1902,11 @@
         return;
       }
 
+      const tempFiadoId = 'tmp_' + Date.now() + '_' + Math.random().toString(36).slice(2, 7);
       const fiado = {
-        id: Date.now(),
+        id: tempFiadoId,
+        local_ref: tempFiadoId,
+        sincronizando: true,
         cliente,
         tel,
         detalle,
@@ -835,15 +1917,56 @@
       };
 
       estado.fiados.unshift(fiado);
+      mostrarCancelados = false;
+      mostrarTodosFiados = false;
       colapsarListaMovimientos();
       guardarLocal();
       renderTodo();
 
-      const guardado = await guardarMovimientoNube('fiado', fiado);
+      const guardado = await guardarMovimientoNube('fiado', {
+        local_ref: fiado.local_ref,
+        cliente: fiado.cliente,
+        tel: fiado.tel,
+        detalle: fiado.detalle,
+        monto: fiado.monto,
+        pagado: fiado.pagado,
+        fecha: fiado.fecha,
+        hora: fiado.hora
+      });
       if (guardado && guardado.id !== undefined) {
+        const idAnterior = fiado.id;
         fiado.id = guardado.id;
+        fiado.sincronizando = false;
+
+        for (const ab of estado.abonos) {
+          if (String(ab.fiado_local_id) === String(idAnterior) || (ab.fiado_local_ref && ab.fiado_local_ref === fiado.local_ref)) {
+            ab.fiado_local_id = guardado.id;
+            ab.movimiento_id = guardado.id;
+            if (supabaseClient && usuarioActivo && typeof ab.id === 'number') {
+              await supabaseClient
+                .from('abonos_fiados')
+                .update({ movimiento_id: guardado.id })
+                .eq('id', ab.id)
+                .eq('negocio_id', usuarioActivo.id);
+            }
+          }
+        }
+
+        if (abonoAbiertoPorFiado === String(idAnterior)) {
+          abonoAbiertoPorFiado = String(guardado.id);
+        }
+        if (telAbiertoPorFiado === String(idAnterior)) {
+          telAbiertoPorFiado = String(guardado.id);
+        }
+        if (historialAbiertoPorFiado[String(idAnterior)]) {
+          historialAbiertoPorFiado[String(guardado.id)] = true;
+          delete historialAbiertoPorFiado[String(idAnterior)];
+        }
+
         guardarLocal();
         renderTodo();
+      } else {
+        fiado.sincronizando = false;
       }
 
       document.getElementById('fiado-cliente').value = '';
@@ -852,45 +1975,253 @@
       document.getElementById('fiado-monto').value = '';
     }
 
-    async function editarTelefonoFiado(fiadoId) {
+    function obtenerTotalAbonadoFiado(fiadoId) {
+      if (!Array.isArray(estado.abonos)) return 0;
+      const suma = obtenerAbonosDeFiado(fiadoId)
+        .reduce((acc, a) => acc + Number(a.monto_abono || 0), 0);
+      return Math.round(suma * 100) / 100;
+    }
+
+    function obtenerSaldoPendienteFiado(fiado) {
+      const montoTotal = Number(fiado.monto || 0);
+      if (fiado.pagado) return 0;
+      const abonado = obtenerTotalAbonadoFiado(fiado.id);
+      return Math.max(0, Math.round((montoTotal - abonado) * 100) / 100);
+    }
+
+    let abonoAbiertoPorFiado = null;
+
+    function abrirFormularioAbono(fiadoId) {
       if (!verificarAccesoActivo()) return;
+      registrarActividadUsuario();
+      const key = String(fiadoId);
+      abonoAbiertoPorFiado = abonoAbiertoPorFiado === key ? null : key;
+      telAbiertoPorFiado = null;
+      cobroAbiertoPorFiado = null;
+      renderTodo();
+      marcarUsoVistaSecundaria();
+    }
+
+    async function confirmarAbonoInline(fiadoId) {
+      if (!verificarAccesoActivo()) return;
+      registrarActividadUsuario();
+      const fiado = estado.fiados.find((f) => String(f.id) === String(fiadoId));
+      if (!fiado || fiado.pagado) return;
+
+      const saldoActual = obtenerSaldoPendienteFiado(fiado);
+      if (saldoActual <= 0) {
+        await cobrarFiado(fiadoId);
+        return;
+      }
+
+      const safeKey = String(fiadoId).replace(/[^a-zA-Z0-9_-]/g, '_');
+      const inputMonto = document.getElementById(`abono-monto-${safeKey}`);
+      const selectMetodo = document.getElementById(`abono-metodo-${safeKey}`);
+      const inputNota = document.getElementById(`abono-nota-${safeKey}`);
+
+      const montoIngresado = normalizarMontoUsd(inputMonto ? inputMonto.value : '');
+      if (montoIngresado === null) {
+        mostrarAvisoNube('Ingresa un monto de abono válido en USD (mayor a $0.00).');
+        return;
+      }
+
+      const metodoPago = (selectMetodo && selectMetodo.value === 'Transferencia') ? 'Transferencia' : 'Efectivo';
+      const nota = (inputNota ? inputNota.value : '').trim();
+      const abonoAplicado = Math.min(montoIngresado, saldoActual);
+      const nuevoSaldo = Math.max(0, Math.round((saldoActual - abonoAplicado) * 100) / 100);
+      const completoSaldo = nuevoSaldo <= 0;
+
+      const hoy = obtenerFechaHoyLocal();
+      const hora = new Date().toLocaleTimeString('es-EC', { hour: '2-digit', minute: '2-digit' });
+
+      const registroAbonoLocal = {
+        id: Date.now(),
+        fiado_local_id: fiado.id,
+        fiado_local_ref: fiado.local_ref || null,
+        movimiento_id: typeof fiado.id === 'number' ? fiado.id : null,
+        monto_abono: abonoAplicado,
+        metodo: metodoPago,
+        nota: nota || `${metodoPago} · ${completoSaldo ? 'Saldo completado' : 'Abono parcial'}`,
+        fecha_abono: new Date().toISOString()
+      };
+      estado.abonos.unshift(registroAbonoLocal);
+
+      if (completoSaldo) {
+        fiado.pagado = true;
+      }
+
+      const cobroMov = {
+        id: Date.now() + 1,
+        tipo: 'venta',
+        metodo: metodoPago,
+        desc:
+          (completoSaldo ? 'Cancelación de fiado: ' : 'Abono de fiado: ') +
+          fiado.cliente +
+          (nota ? ` (${nota})` : ` · Saldo $${nuevoSaldo.toFixed(2)}`),
+        monto: abonoAplicado,
+        fecha: hoy,
+        hora
+      };
+      estado.movimientos.unshift(cobroMov);
+      fechaSeleccionada = hoy;
+      mostrarMovimientosDelMes = false;
+      abonoAbiertoPorFiado = null;
+      colapsarListaMovimientos();
+      const inputFecha = document.getElementById('filtro-fecha');
+      if (inputFecha) inputFecha.value = fechaSeleccionada;
+
+      guardarLocal();
+      renderTodo();
+
+      if (supabaseClient && usuarioActivo) {
+        const movIdParaFk = typeof fiado.id === 'number' ? fiado.id : null;
+        const { data: abonoGuardado, error: errAbono } = await supabaseClient
+          .from('abonos_fiados')
+          .insert({
+            negocio_id: usuarioActivo.id,
+            movimiento_id: movIdParaFk,
+            monto_abono: abonoAplicado,
+            nota: registroAbonoLocal.nota
+          })
+          .select()
+          .single();
+
+        if (errAbono) {
+          console.error('Error guardando abono en abonos_fiados:', errAbono);
+          mostrarAvisoNube('El abono se registró en caja, pero hubo un aviso al guardar el detalle en abonos_fiados.');
+        } else if (abonoGuardado && abonoGuardado.id !== undefined) {
+          registroAbonoLocal.id = abonoGuardado.id;
+        }
+
+        if (completoSaldo) {
+          await actualizarFiadoNube(fiado);
+        }
+      }
+
+      const guardadoMov = await guardarMovimientoNube('venta', cobroMov);
+      if (guardadoMov && guardadoMov.id !== undefined) {
+        cobroMov.id = guardadoMov.id;
+      }
+
+      guardarLocal();
+      renderTodo();
+      mostrarAvisoNube(
+        completoSaldo
+          ? `Abono de $${abonoAplicado.toFixed(2)} (${metodoPago}) registrado y saldo de ${fiado.cliente} completado.`
+          : `Abono de $${abonoAplicado.toFixed(2)} (${metodoPago}) registrado para ${fiado.cliente}. Saldo restante: $${nuevoSaldo.toFixed(2)}.`,
+        'confirmacion'
+      );
+    }
+
+    async function registrarAbonoFiado(fiadoId) {
+      abrirFormularioAbono(fiadoId);
+    }
+
+    let telAbiertoPorFiado = null;
+
+    function abrirFormularioTelefonoFiado(fiadoId) {
+      if (!verificarAccesoActivo()) return;
+      registrarActividadUsuario();
+      const key = String(fiadoId);
+      telAbiertoPorFiado = telAbiertoPorFiado === key ? null : key;
+      abonoAbiertoPorFiado = null;
+      cobroAbiertoPorFiado = null;
+      renderTodo();
+      marcarUsoVistaSecundaria();
+    }
+
+    async function guardarTelefonoFiadoInline(fiadoId) {
+      if (!verificarAccesoActivo()) return;
+      registrarActividadUsuario();
       const fiado = estado.fiados.find(function(f) {
         return String(f.id) === String(fiadoId);
       });
       if (!fiado) return;
 
-      const nuevoRaw = prompt(
-        `Número de WhatsApp para ${fiado.cliente} (ej. 098... o 59398...):`,
-        fiado.tel || ''
-      );
-      if (nuevoRaw === null) return;
+      const safeKey = String(fiadoId).replace(/[^a-zA-Z0-9_-]/g, '_');
+      const inputTel = document.getElementById(`fiado-edit-tel-${safeKey}`);
+      const nuevoRaw = inputTel ? inputTel.value.trim() : '';
+      const telNorm = normalizarTelefonoWhatsApp(nuevoRaw);
 
-      fiado.tel = normalizarTelefonoWhatsApp(nuevoRaw);
+      if (nuevoRaw && !esTelefonoWhatsAppValido(telNorm)) {
+        mostrarAvisoNube('Ingresa un número válido de Ecuador (ej. 0987654321 o 593987654321) o déjalo vacío.');
+        return;
+      }
+
+      fiado.tel = telNorm;
+      telAbiertoPorFiado = null;
       guardarLocal();
       renderTodo();
       await actualizarFiadoNube(fiado);
+      mostrarAvisoNube(`Teléfono de ${fiado.cliente} actualizado.`, 'confirmacion');
     }
 
-    async function cobrarFiado(id) {
+    async function editarTelefonoFiado(fiadoId) {
+      abrirFormularioTelefonoFiado(fiadoId);
+    }
+
+    let cobroAbiertoPorFiado = null;
+
+    function abrirConfirmacionCobro(fiadoId) {
+      if (!verificarAccesoActivo()) return;
+      registrarActividadUsuario();
+      const key = String(fiadoId);
+      cobroAbiertoPorFiado = cobroAbiertoPorFiado === key ? null : key;
+      abonoAbiertoPorFiado = null;
+      telAbiertoPorFiado = null;
+      renderTodo();
+      marcarUsoVistaSecundaria();
+    }
+
+    async function cobrarFiado(id, metodoElegido = null) {
       if (!verificarAccesoActivo()) return;
 
       const fiado = estado.fiados.find((f) => String(f.id) === String(id));
       if (!fiado || fiado.pagado) return;
+
+      if (!metodoElegido) {
+        abrirConfirmacionCobro(id);
+        return;
+      }
+
+      registrarActividadUsuario();
+      const saldoPendiente = obtenerSaldoPendienteFiado(fiado);
+      const montoCobrar = saldoPendiente > 0 ? saldoPendiente : Number(fiado.monto || 0);
+      const metodoCobro = metodoElegido === 'Transferencia' ? 'Transferencia' : 'Efectivo';
+
       fiado.pagado = true;
+      cobroAbiertoPorFiado = null;
+      if (abonoAbiertoPorFiado === String(fiado.id)) {
+        abonoAbiertoPorFiado = null;
+      }
+
+      if (montoCobrar > 0) {
+        estado.abonos.unshift({
+          id: Date.now() + 2,
+          fiado_local_id: fiado.id,
+          fiado_local_ref: fiado.local_ref || null,
+          movimiento_id: typeof fiado.id === 'number' ? fiado.id : null,
+          monto_abono: montoCobrar,
+          metodo: metodoCobro,
+          nota: `Cobro total (${metodoCobro})`,
+          fecha_abono: new Date().toISOString()
+        });
+      }
 
       const hoy = obtenerFechaHoyLocal();
       const detalleTexto = fiado.detalle ? ` (${fiado.detalle})` : '';
       const cobroMov = {
         id: Date.now(),
         tipo: 'venta',
-        metodo: 'Efectivo',
+        metodo: metodoCobro,
         desc: 'Cobro de fiado: ' + fiado.cliente + detalleTexto,
-        monto: fiado.monto,
+        monto: montoCobrar,
         fecha: hoy,
         hora: new Date().toLocaleTimeString('es-EC', { hour: '2-digit', minute: '2-digit' })
       };
       estado.movimientos.unshift(cobroMov);
       fechaSeleccionada = hoy;
+      mostrarMovimientosDelMes = false;
       colapsarListaMovimientos();
       const inputFecha = document.getElementById('filtro-fecha');
       if (inputFecha) inputFecha.value = fechaSeleccionada;
@@ -899,12 +2230,58 @@
       renderTodo();
 
       await actualizarFiadoNube(fiado);
+      if (supabaseClient && usuarioActivo && montoCobrar > 0) {
+        const { error: errCobroAbono } = await supabaseClient
+          .from('abonos_fiados')
+          .insert({
+            negocio_id: usuarioActivo.id,
+            movimiento_id: typeof fiado.id === 'number' ? fiado.id : null,
+            monto_abono: montoCobrar,
+            nota: `Cobro total (${metodoCobro})`
+          });
+        if (errCobroAbono) {
+          console.error('Error registrando abono de cancelación:', errCobroAbono);
+        }
+      }
       const guardado = await guardarMovimientoNube('venta', cobroMov);
       if (guardado && guardado.id !== undefined) {
         cobroMov.id = guardado.id;
         guardarLocal();
         renderTodo();
       }
+
+      mostrarAvisoNube(
+        `Cobrado $${montoCobrar.toFixed(2)} (${metodoCobro}) a ${fiado.cliente}.`,
+        'confirmacion'
+      );
+    }
+
+    function llamarClientePorId(fiadoId) {
+      if (!verificarAccesoActivo()) return;
+
+      const fiado = estado.fiados.find(function(f) {
+        return String(f.id) === String(fiadoId);
+      });
+      if (!fiado) return;
+
+      colapsarListaMovimientos();
+      renderTodo();
+
+      const numero = normalizarTelefonoWhatsApp(fiado.tel);
+      if (!esTelefonoWhatsAppValido(numero)) {
+        mostrarAvisoNube(
+          `El número de ${fiado.cliente} está vacío o incompleto; usa el botón "Tel" para agregarlo o corregirlo antes de llamar.`
+        );
+        return;
+      }
+
+      mostrarAvisoNube('');
+      const destinoTel = formatearNumeroLlamada(numero);
+      const enlaceTel = document.createElement('a');
+      enlaceTel.href = `tel:${destinoTel}`;
+      document.body.appendChild(enlaceTel);
+      enlaceTel.click();
+      document.body.removeChild(enlaceTel);
     }
 
     function cobrarWhatsAppPorId(fiadoId) {
@@ -920,10 +2297,10 @@
 
       const numero = normalizarTelefonoWhatsApp(fiado.tel);
       const telefonoValido = esTelefonoWhatsAppValido(numero);
-      const montoNum = Number(fiado.monto || 0);
+      const saldoNum = obtenerSaldoPendienteFiado(fiado);
       const infoDetalle = fiado.detalle ? ` por ${fiado.detalle}` : '';
       const infoFecha = fiado.fecha ? ` del ${formatearFechaCorta(fiado.fecha)}` : '';
-      const msg = `Hola ${fiado.cliente}, te recuerdo amablemente tu saldo pendiente de $${montoNum.toFixed(2)} USD${infoFecha}${infoDetalle}. ¡Muchas gracias!`;
+      const msg = `Hola ${fiado.cliente}, te recuerdo amablemente tu saldo pendiente de $${saldoNum.toFixed(2)} USD${infoFecha}${infoDetalle}. ¡Muchas gracias!`;
       const texto = encodeURIComponent(msg);
 
       if (!telefonoValido) {
@@ -938,18 +2315,339 @@
       abrirEnlaceWhatsApp(`https://wa.me/${numero}?text=${texto}`);
     }
 
+    // --- MÓDULO FASE 2: PIEZAS / INVENTARIO ---
+    async function guardarOSumarPieza() {
+      if (!verificarAccesoActivo()) return;
+
+      const nombre = document.getElementById('pieza-nombre').value.trim();
+      const categoria = document.getElementById('pieza-categoria').value.trim() || 'General';
+      const cantidadSumar = normalizarEnteroPositivo(document.getElementById('pieza-cantidad').value, 1);
+      const stockMinimo = normalizarEnteroNoNegativo(document.getElementById('pieza-minimo').value, 2);
+      const costoRaw = document.getElementById('pieza-costo').value;
+      const ventaRaw = document.getElementById('pieza-venta').value;
+
+      if (!nombre) {
+        alert('Ingresa el nombre de la pieza o producto.');
+        return;
+      }
+      if (cantidadSumar === null) {
+        alert('Ingresa una cantidad entera positiva para sumar al stock.');
+        return;
+      }
+      if (stockMinimo === null) {
+        alert('Ingresa un stock mínimo válido (0 o mayor).');
+        return;
+      }
+
+      const precioCosto = normalizarMontoNoNegativoUsd(costoRaw, 0);
+      const precioVenta = normalizarMontoNoNegativoUsd(ventaRaw, 0);
+      if (precioCosto === null || precioVenta === null) {
+        alert('Ingresa un costo o precio de venta válido en USD.');
+        return;
+      }
+
+      const existente = estado.inventario.find(
+        (p) => String(p.nombre || '').trim().toLowerCase() === nombre.toLowerCase()
+      );
+
+      if (existente) {
+        const nuevoStock = Number(existente.stock || 0) + cantidadSumar;
+        const payloadUpdate = {
+          stock: nuevoStock,
+          categoria: categoria || existente.categoria || 'General',
+          stock_minimo: stockMinimo,
+          precio_costo: costoRaw === '' ? (existente.precio_costo ?? 0) : precioCosto,
+          precio_venta: ventaRaw === '' ? (existente.precio_venta ?? 0) : precioVenta,
+          actualizado_en: new Date().toISOString()
+        };
+
+        const { data, error } = await supabaseClient
+          .from('inventario_piezas')
+          .update(payloadUpdate)
+          .eq('id', existente.id)
+          .eq('negocio_id', usuarioActivo.id)
+          .select()
+          .single();
+
+        if (error) {
+          console.error('Error sumando pieza:', error);
+          mostrarAvisoNube('No se pudo actualizar el stock de la pieza en Supabase.');
+          return;
+        }
+
+        Object.assign(existente, data || payloadUpdate);
+      } else {
+        const payloadInsert = {
+          negocio_id: usuarioActivo.id,
+          nombre,
+          categoria,
+          stock: cantidadSumar,
+          stock_minimo: stockMinimo,
+          precio_costo: precioCosto,
+          precio_venta: precioVenta,
+          activo: true
+        };
+
+        const { data, error } = await supabaseClient
+          .from('inventario_piezas')
+          .insert(payloadInsert)
+          .select()
+          .single();
+
+        if (error) {
+          console.error('Error creando pieza:', error);
+          mostrarAvisoNube('No se pudo guardar la nueva pieza en Supabase.');
+          return;
+        }
+
+        estado.inventario.unshift(data || { ...payloadInsert, id: Date.now() });
+      }
+
+      guardarLocal();
+      renderInventario();
+      actualizarSelectorPiezaVenta();
+
+      ['pieza-nombre', 'pieza-categoria', 'pieza-cantidad', 'pieza-minimo', 'pieza-costo', 'pieza-venta'].forEach(
+        function(id) {
+          const el = document.getElementById(id);
+          if (el) el.value = '';
+        }
+      );
+    }
+
+    let piezaEnEdicionId = null;
+
+    function abrirEdicionPiezaInline(idPieza) {
+      if (!verificarAccesoActivo()) return;
+      registrarActividadUsuario();
+      const key = String(idPieza);
+      piezaEnEdicionId = piezaEnEdicionId === key ? null : key;
+      renderInventario();
+      marcarUsoVistaSecundaria();
+    }
+
+    async function guardarEdicionPiezaInline(idPieza) {
+      if (!verificarAccesoActivo()) return;
+      registrarActividadUsuario();
+      const pieza = estado.inventario.find((p) => String(p.id) === String(idPieza));
+      if (!pieza) return;
+
+      const safeKey = String(idPieza).replace(/[^a-zA-Z0-9_-]/g, '_');
+      const nombreLimpio = (document.getElementById(`edit-pieza-nombre-${safeKey}`)?.value || '').trim();
+      const nuevaCat = (document.getElementById(`edit-pieza-cat-${safeKey}`)?.value || '').trim() || 'General';
+      const nuevoMin = normalizarEnteroNoNegativo(document.getElementById(`edit-pieza-min-${safeKey}`)?.value, null);
+      const nuevoCosto = normalizarMontoNoNegativoUsd(document.getElementById(`edit-pieza-costo-${safeKey}`)?.value, null);
+      const nuevaVenta = normalizarMontoNoNegativoUsd(document.getElementById(`edit-pieza-venta-${safeKey}`)?.value, null);
+
+      if (!nombreLimpio) {
+        mostrarAvisoNube('El nombre de la pieza no puede quedar vacío.');
+        return;
+      }
+      if (nuevoMin === null) {
+        mostrarAvisoNube('Ingresa un stock mínimo válido (0 o mayor).');
+        return;
+      }
+      if (nuevoCosto === null || nuevaVenta === null) {
+        mostrarAvisoNube('Ingresa precios de costo y venta válidos en USD.');
+        return;
+      }
+
+      const payloadUpdate = {
+        nombre: nombreLimpio,
+        categoria: nuevaCat,
+        stock_minimo: nuevoMin,
+        precio_costo: nuevoCosto,
+        precio_venta: nuevaVenta,
+        actualizado_en: new Date().toISOString()
+      };
+
+      const { data, error } = await supabaseClient
+        .from('inventario_piezas')
+        .update(payloadUpdate)
+        .eq('id', pieza.id)
+        .eq('negocio_id', usuarioActivo.id)
+        .select()
+        .single();
+
+      if (error) {
+        console.error('Error editando pieza:', error);
+        mostrarAvisoNube('No se pudo actualizar la pieza en la nube.');
+        return;
+      }
+
+      Object.assign(pieza, data || payloadUpdate);
+      piezaEnEdicionId = null;
+      guardarLocal();
+      renderInventario();
+      actualizarSelectorPiezaVenta();
+      mostrarAvisoNube(`Pieza "${pieza.nombre}" actualizada correctamente.`, 'confirmacion');
+    }
+
+    async function editarPiezaInventario(idPieza) {
+      abrirEdicionPiezaInline(idPieza);
+    }
+
+    async function sumarStockRapido(idPieza, incremento) {
+      if (!verificarAccesoActivo()) return;
+      const pieza = estado.inventario.find((p) => String(p.id) === String(idPieza));
+      if (!pieza) return;
+
+      const nuevoStock = Math.max(0, Number(pieza.stock || 0) + Number(incremento || 0));
+      const { data, error } = await supabaseClient
+        .from('inventario_piezas')
+        .update({ stock: nuevoStock, actualizado_en: new Date().toISOString() })
+        .eq('id', pieza.id)
+        .eq('negocio_id', usuarioActivo.id)
+        .select()
+        .single();
+
+      if (error) {
+        console.error('Error en suma rápida:', error);
+        mostrarAvisoNube('No se pudo sumar unidades en la nube.');
+        return;
+      }
+
+      pieza.stock = data ? data.stock : nuevoStock;
+      guardarLocal();
+      renderInventario();
+      actualizarSelectorPiezaVenta();
+    }
+
+    function renderInventario() {
+      const lista = document.getElementById('lista-inventario');
+      const contenedorLista = document.getElementById('contenedor-lista-inventario');
+      const btnToggleInv = document.getElementById('btn-toggle-inventario');
+      const totalItemsEl = document.getElementById('inv-total-items');
+      const totalUnidadesEl = document.getElementById('inv-total-unidades');
+      const stockBajoEl = document.getElementById('inv-stock-bajo');
+
+      const items = Array.isArray(estado.inventario) ? estado.inventario : [];
+      const totalUnidades = items.reduce((acc, p) => acc + Number(p.stock || 0), 0);
+      const stockBajoCount = items.filter((p) => Number(p.stock || 0) <= Number(p.stock_minimo ?? 2)).length;
+
+      if (totalItemsEl) totalItemsEl.textContent = String(items.length);
+      if (totalUnidadesEl) totalUnidadesEl.textContent = String(totalUnidades);
+      if (stockBajoEl) stockBajoEl.textContent = String(stockBajoCount);
+
+      const filtro = (document.getElementById('buscar-pieza')?.value || '').trim().toLowerCase();
+      const visible = mostrarListaInventario || filtro.length > 0;
+
+      if (contenedorLista) {
+        if (visible) {
+          contenedorLista.classList.remove('hidden');
+        } else {
+          contenedorLista.classList.add('hidden');
+        }
+      }
+
+      if (btnToggleInv) {
+        btnToggleInv.textContent = visible
+          ? 'Ocultar piezas'
+          : `Ver piezas (${items.length})`;
+      }
+
+      if (!lista || !visible) return;
+
+      const filtrados = filtro
+        ? items.filter(
+            (p) =>
+              String(p.nombre || '').toLowerCase().includes(filtro) ||
+              String(p.categoria || '').toLowerCase().includes(filtro)
+          )
+        : items;
+
+      if (!filtrados.length) {
+        lista.innerHTML = '<li class="py-3 text-slate-400 text-center">No hay piezas para mostrar.</li>';
+        return;
+      }
+
+      lista.innerHTML = filtrados
+        .map((p) => {
+          const stockActual = Number(p.stock || 0);
+          const minimo = Number(p.stock_minimo ?? 2);
+          const esBajo = stockActual <= minimo;
+          const idSafe = String(p.id).replace(/'/g, "\'");
+          const safeKey = String(p.id).replace(/[^a-zA-Z0-9_-]/g, '_');
+          const enEdicion = piezaEnEdicionId === String(p.id);
+          const editorHtml = enEdicion
+            ? `
+              <div class="mt-2 bg-slate-50 border border-slate-200 rounded-xl p-2.5 space-y-2">
+                <div class="flex items-center justify-between text-xs font-semibold text-slate-700">
+                  <span>Editar datos de pieza</span>
+                  <button type="button" onclick="abrirEdicionPiezaInline('${idSafe}')" class="text-slate-500 hover:text-slate-800 px-1">Cerrar</button>
+                </div>
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                  <input id="edit-pieza-nombre-${safeKey}" type="text" maxlength="100" value="${escaparHtml(p.nombre || '')}" placeholder="Nombre de pieza" class="border rounded-lg px-2.5 py-1.5 text-xs bg-white" />
+                  <input id="edit-pieza-cat-${safeKey}" type="text" maxlength="50" value="${escaparHtml(p.categoria || 'General')}" placeholder="Categoría" class="border rounded-lg px-2.5 py-1.5 text-xs bg-white" />
+                </div>
+                <div class="grid grid-cols-3 gap-2">
+                  <div>
+                    <label class="block text-[10px] text-slate-500 mb-0.5">Mín. alerta</label>
+                    <input id="edit-pieza-min-${safeKey}" type="number" step="1" min="0" max="10000" value="${minimo}" class="w-full border rounded-lg px-2 py-1.5 text-xs bg-white" />
+                  </div>
+                  <div>
+                    <label class="block text-[10px] text-slate-500 mb-0.5">Costo $</label>
+                    <input id="edit-pieza-costo-${safeKey}" type="number" step="0.01" min="0" max="1000000" value="${Number(p.precio_costo || 0).toFixed(2)}" class="w-full border rounded-lg px-2 py-1.5 text-xs bg-white" />
+                  </div>
+                  <div>
+                    <label class="block text-[10px] text-slate-500 mb-0.5">Venta $</label>
+                    <input id="edit-pieza-venta-${safeKey}" type="number" step="0.01" min="0" max="1000000" value="${Number(p.precio_venta || 0).toFixed(2)}" class="w-full border rounded-lg px-2 py-1.5 text-xs bg-white" />
+                  </div>
+                </div>
+                <button type="button" onclick="guardarEdicionPiezaInline('${idSafe}')" class="w-full bg-emerald-600 hover:bg-emerald-700 text-white font-semibold py-1.5 rounded-lg text-xs">Guardar cambios</button>
+              </div>
+            `
+            : '';
+
+          return `
+            <li class="py-2.5">
+              <div class="flex items-center justify-between gap-2">
+                <div>
+                  <div class="flex items-center gap-2 flex-wrap">
+                    <span class="font-medium text-slate-800">${escaparHtml(p.nombre)}</span>
+                    <span class="text-[11px] bg-slate-100 text-slate-600 px-2 py-0.5 rounded-full">${escaparHtml(p.categoria || 'General')}</span>
+                    ${esBajo ? '<span class="text-[11px] bg-amber-100 text-amber-800 px-2 py-0.5 rounded-full font-medium">Stock bajo</span>' : ''}
+                  </div>
+                  <p class="text-xs text-slate-500 mt-0.5">
+                    Stock: <strong class="text-slate-800">${stockActual}</strong> und. · Costo: $${Number(p.precio_costo || 0).toFixed(2)} · Venta: $${Number(p.precio_venta || 0).toFixed(2)}
+                  </p>
+                </div>
+                <div class="flex items-center gap-1.5 shrink-0">
+                  <button type="button" onclick="sumarStockRapido('${idSafe}', 1)" class="text-xs bg-emerald-100 hover:bg-emerald-200 text-emerald-800 font-semibold px-2.5 py-1 rounded-lg">+1</button>
+                  <button type="button" onclick="sumarStockRapido('${idSafe}', 5)" class="text-xs bg-emerald-600 hover:bg-emerald-700 text-white font-semibold px-2.5 py-1 rounded-lg">+5</button>
+                  <button type="button" onclick="editarPiezaInventario('${idSafe}')" class="text-xs bg-slate-100 hover:bg-slate-200 text-slate-700 font-medium px-2 py-1 rounded-lg">${enEdicion ? 'Cancelar' : 'Editar'}</button>
+                </div>
+              </div>
+              ${editorHtml}
+            </li>
+          `;
+        })
+        .join('');
+    }
+
     function compartirCierreWhatsApp() {
       if (!verificarAccesoActivo()) return;
 
       colapsarListaMovimientos();
       renderTodo();
 
-      const movsDia = estado.movimientos.filter((m) => (m.fecha || obtenerFechaHoyLocal()) === fechaSeleccionada);
-      const ventas = movsDia.filter((m) => m.tipo === 'venta').reduce((a, b) => a + b.monto, 0);
-      const gastos = movsDia.filter((m) => m.tipo === 'gasto').reduce((a, b) => a + b.monto, 0);
+      const movsPeriodo = estado.movimientos.filter((m) =>
+        perteneceAPeriodo(m.fecha || obtenerFechaHoyLocal(), fechaSeleccionada, periodoResumen)
+      );
+      const ventas = movsPeriodo.filter((m) => m.tipo === 'venta').reduce((a, b) => a + Number(b.monto || 0), 0);
+      const gastos = movsPeriodo.filter((m) => m.tipo === 'gasto').reduce((a, b) => a + Number(b.monto || 0), 0);
       const ganancia = ventas - gastos;
+      const metodos = calcularMetricasPorMetodo(movsPeriodo);
       const etiquetaDia = formatearFechaLegible(fechaSeleccionada);
-      const msg = `Cierre de Caja (${etiquetaDia}) - MiCaja EC | Ventas: $${ventas.toFixed(2)} | Pagos/Gastos: $${gastos.toFixed(2)} | Ganancia neta: $${ganancia.toFixed(2)}`;
+      const etiquetaPeriodo =
+        periodoResumen === 'semana'
+          ? `Semana al ${etiquetaDia}`
+          : (periodoResumen === 'mes' ? `Mes (${fechaSeleccionada.slice(0, 7)})` : `Día (${etiquetaDia})`);
+
+      const msg =
+        `Cierre de Caja (${etiquetaPeriodo}) - MiCaja EC | Ventas: $${ventas.toFixed(2)} | Pagos/Gastos: $${gastos.toFixed(2)} | Ganancia neta: $${ganancia.toFixed(2)}` +
+        ` | Efectivo: +$${metodos.efectivoIn.toFixed(2)} / -$${metodos.efectivoOut.toFixed(2)}` +
+        ` | Transferencia: +$${metodos.transfIn.toFixed(2)} / -$${metodos.transfOut.toFixed(2)}`;
       const texto = encodeURIComponent(msg);
       abrirEnlaceWhatsApp('https://wa.me/?text=' + texto);
     }
@@ -976,13 +2674,24 @@
       const hoy = obtenerFechaHoyLocal();
       if (!fechaSeleccionada) fechaSeleccionada = hoy;
 
+      const mesSeleccionado = fechaSeleccionada.slice(0, 7);
       const movsDia = estado.movimientos.filter(function(m) {
         return (m.fecha || hoy) === fechaSeleccionada;
       });
+      const movsDelMes = estado.movimientos.filter(function(m) {
+        return (m.fecha || hoy).slice(0, 7) === mesSeleccionado;
+      });
+      const mostrarListadoMensual = Boolean(mostrarMovimientosDelMes);
+      const movsListado = mostrarListadoMensual ? movsDelMes : movsDia;
 
-      const ventasDia = movsDia.filter(function(m) { return m.tipo === 'venta'; }).reduce(function(a, b) { return a + Number(b.monto || 0); }, 0);
-      const gastosDia = movsDia.filter(function(m) { return m.tipo === 'gasto'; }).reduce(function(a, b) { return a + Number(b.monto || 0); }, 0);
-      const gananciaDia = ventasDia - gastosDia;
+      const movsResumen = estado.movimientos.filter(function(m) {
+        return perteneceAPeriodo(m.fecha || hoy, fechaSeleccionada, periodoResumen);
+      });
+
+      const ventasResumen = movsResumen.filter(function(m) { return m.tipo === 'venta'; }).reduce(function(a, b) { return a + Number(b.monto || 0); }, 0);
+      const gastosResumen = movsResumen.filter(function(m) { return m.tipo === 'gasto'; }).reduce(function(a, b) { return a + Number(b.monto || 0); }, 0);
+      const gananciaResumen = ventasResumen - gastosResumen;
+      const metodosResumen = calcularMetricasPorMetodo(movsResumen);
 
       const ventasTotal = estado.movimientos.filter(function(m) { return m.tipo === 'venta'; }).reduce(function(a, b) { return a + Number(b.monto || 0); }, 0);
       const gastosTotal = estado.movimientos.filter(function(m) { return m.tipo === 'gasto'; }).reduce(function(a, b) { return a + Number(b.monto || 0); }, 0);
@@ -995,44 +2704,87 @@
       const elLabelVentas = document.getElementById('label-ventas-dia');
       const elTituloLista = document.getElementById('titulo-lista-dia');
       const elAcumulado = document.getElementById('resumen-acumulado');
+      const elEfec = document.getElementById('desglose-efectivo');
+      const elTransf = document.getElementById('desglose-transferencia');
 
-      if (elResumenDia) elResumenDia.textContent = esHoy ? 'Resumen de hoy' : `Resumen del ${textoDia}`;
-      if (elLabelVentas) elLabelVentas.textContent = esHoy ? 'Ventas hoy' : `Ventas (${textoDia})`;
-      if (elTituloLista) elTituloLista.textContent = esHoy ? 'Movimientos de hoy' : `Movimientos del ${textoDia}`;
+      if (elResumenDia) {
+        if (periodoResumen === 'semana') {
+          elResumenDia.textContent = `Resumen últimos 7 días (al ${textoDia})`;
+        } else if (periodoResumen === 'mes') {
+          elResumenDia.textContent = `Resumen del mes (${fechaSeleccionada.slice(0, 7)})`;
+        } else {
+          elResumenDia.textContent = esHoy ? 'Resumen de hoy' : `Resumen del ${textoDia}`;
+        }
+      }
+
+      if (elLabelVentas) {
+        if (periodoResumen === 'semana') {
+          elLabelVentas.textContent = 'Ventas (7 días)';
+        } else if (periodoResumen === 'mes') {
+          elLabelVentas.textContent = 'Ventas (mes)';
+        } else {
+          elLabelVentas.textContent = esHoy ? 'Ventas hoy' : `Ventas (${textoDia})`;
+        }
+      }
+
+      sincronizarControlesFecha();
+      if (elTituloLista) {
+        if (mostrarListadoMensual) {
+          elTituloLista.textContent = `Movimientos del mes (${mesSeleccionado})`;
+        } else {
+          elTituloLista.textContent = esHoy ? 'Movimientos de hoy' : `Movimientos del ${textoDia}`;
+        }
+      }
+
+      if (elEfec) {
+        elEfec.textContent = `Efectivo: +$${metodosResumen.efectivoIn.toFixed(2)} / -$${metodosResumen.efectivoOut.toFixed(2)} (Neto $${metodosResumen.efectivoNeto.toFixed(2)})`;
+      }
+      if (elTransf) {
+        elTransf.textContent = `Transferencia: +$${metodosResumen.transfIn.toFixed(2)} / -$${metodosResumen.transfOut.toFixed(2)} (Neto $${metodosResumen.transfNeto.toFixed(2)})`;
+      }
+
       if (elAcumulado) {
         elAcumulado.textContent = `Acumulado: Ventas $${ventasTotal.toFixed(2)} · Pagos/Gastos $${gastosTotal.toFixed(2)} · Ganancia $${gananciaTotal.toFixed(2)}`;
       }
 
-      document.getElementById('total-ventas').textContent = '$' + ventasDia.toFixed(2);
-      document.getElementById('total-gastos').textContent = '$' + gastosDia.toFixed(2);
-      document.getElementById('ganancia-neta').textContent = '$' + gananciaDia.toFixed(2);
+      document.getElementById('total-ventas').textContent = '$' + ventasResumen.toFixed(2);
+      document.getElementById('total-gastos').textContent = '$' + gastosResumen.toFixed(2);
+      document.getElementById('ganancia-neta').textContent = '$' + gananciaResumen.toFixed(2);
 
       const listaMov = document.getElementById('lista-movimientos');
       const contenedorToggle = document.getElementById('contenedor-toggle-movimientos');
       const btnToggleMov = document.getElementById('btn-toggle-movimientos');
 
-      if (movsDia.length === 0) {
-        listaMov.innerHTML = `<li class="py-3 text-slate-400 text-center">${esHoy ? 'Aún no hay movimientos registrados hoy.' : `No hay movimientos registrados el ${textoDia}.`}</li>`;
+      if (movsListado.length === 0) {
+        const msgVacio = mostrarListadoMensual
+          ? `No hay movimientos registrados en el mes ${mesSeleccionado}.`
+          : (esHoy ? 'Aún no hay movimientos registrados hoy.' : `No hay movimientos registrados el ${textoDia}.`);
+        listaMov.innerHTML = `<li class="py-3 text-slate-400 text-center">${msgVacio}</li>`;
         if (contenedorToggle) contenedorToggle.classList.add('hidden');
       } else {
-        const hayMasDeLimite = movsDia.length > LIMITE_MOVIMIENTOS_VISIBLES;
+        const hayMasDeLimite = movsListado.length > LIMITE_MOVIMIENTOS_VISIBLES;
         const movsVisibles = (!mostrarTodosMovimientos && hayMasDeLimite)
-          ? movsDia.slice(0, LIMITE_MOVIMIENTOS_VISIBLES)
-          : movsDia;
+          ? movsListado.slice(0, LIMITE_MOVIMIENTOS_VISIBLES)
+          : movsListado;
 
         listaMov.innerHTML = movsVisibles.map(function(m, idx) {
           const signo = m.tipo === 'venta' ? '+' : '-';
           const colorClase = m.tipo === 'venta' ? 'text-emerald-700' : 'text-rose-600';
-          const horaTexto = m.hora || '';
+          const posDia = obtenerPosicionEnDia(m, estado.movimientos);
+          const bloqueado = esMovimientoBloqueado(m);
+          const horaTexto = [m.hora || '', (mostrarListadoMensual && m.fecha) ? formatearFechaCorta(m.fecha) : ''].filter(Boolean).join(' · ');
           const refVal = String((m.id !== undefined && m.id !== null) ? m.id : idx).replace(/'/g, "\\'");
+          const accionDerecha = bloqueado
+            ? '<span title="Movimiento de período anterior bloqueado" class="text-xs text-slate-400 px-1">🔒</span>'
+            : '<button type="button" onclick="eliminarMovimiento(\'' + refVal + '\')" title="Eliminar movimiento" class="text-xs text-slate-400 hover:text-rose-600 px-1.5 py-0.5 rounded">×</button>';
           return '<li class="py-2.5 flex items-center justify-between gap-2">' +
             '<div>' +
-              '<p class="font-medium text-slate-800">' + escaparHtml(m.desc) + '</p>' +
+              '<p class="font-medium text-slate-800"><span class="text-xs font-semibold text-slate-400 mr-1">#' + posDia + '</span>' + escaparHtml(m.desc) + '</p>' +
               '<p class="text-xs text-slate-500">' + escaparHtml(m.metodo) + (horaTexto ? (' · ' + escaparHtml(horaTexto)) : '') + '</p>' +
             '</div>' +
             '<div class="flex items-center gap-2">' +
               '<span class="font-bold ' + colorClase + '">' + signo + '$' + Number(m.monto).toFixed(2) + '</span>' +
-              '<button type="button" onclick="eliminarMovimiento(\'' + refVal + '\')" title="Eliminar movimiento" class="text-xs text-slate-400 hover:text-rose-600 px-1.5 py-0.5 rounded">×</button>' +
+              accionDerecha +
             '</div>' +
           '</li>';
         }).join('');
@@ -1042,7 +2794,7 @@
             contenedorToggle.classList.remove('hidden');
             btnToggleMov.textContent = mostrarTodosMovimientos
               ? `Mostrar solo ${LIMITE_MOVIMIENTOS_VISIBLES}`
-              : `Ver todos (${movsDia.length})`;
+              : `Ver todos (${movsListado.length})`;
           } else {
             contenedorToggle.classList.add('hidden');
           }
@@ -1050,11 +2802,87 @@
       }
 
       const listaFiados = document.getElementById('lista-fiados');
-      const pendientes = estado.fiados.filter(function(f) { return !f.pagado; });
-      if (pendientes.length === 0) {
-        listaFiados.innerHTML = '<li class="py-3 text-slate-400 text-center">No hay fiados pendientes.</li>';
+      const contenedorToggleFiados = document.getElementById('contenedor-toggle-fiados');
+      const btnToggleFiados = document.getElementById('btn-toggle-fiados');
+      const btnToggleCancelados = document.getElementById('btn-toggle-cancelados');
+      const tituloFiados = document.getElementById('titulo-fiados');
+
+      const panelMensual = document.getElementById('panel-consulta-mensual');
+      const iconoMenuMensual = document.getElementById('icono-menu-mensual');
+      if (panelMensual) {
+        panelMensual.classList.toggle('hidden', !menuMensualAbierto);
+      }
+      if (iconoMenuMensual) {
+        iconoMenuMensual.textContent = menuMensualAbierto ? '▴' : '▾';
+      }
+
+      const ventasMes = movsDelMes.filter(function(m) { return m.tipo === 'venta'; }).reduce(function(a, b) { return a + Number(b.monto || 0); }, 0);
+      const gastosMes = movsDelMes.filter(function(m) { return m.tipo === 'gasto'; }).reduce(function(a, b) { return a + Number(b.monto || 0); }, 0);
+      const gananciaMes = ventasMes - gastosMes;
+
+      const fiadosDelMes = estado.fiados.filter(function(f) {
+        return String(f.fecha || hoy).slice(0, 7) === mesSeleccionado;
+      });
+      const fiadosPagadosMes = fiadosDelMes.filter(function(f) { return Boolean(f.pagado); }).length;
+      const fiadosVigentesMes = fiadosDelMes.filter(function(f) { return !f.pagado; }).length;
+
+      const elTitMes = document.getElementById('titulo-resumen-mensual');
+      const elCantMovsMes = document.getElementById('mes-cant-movs');
+      const elVentasMes = document.getElementById('mes-total-ventas');
+      const elGastosMes = document.getElementById('mes-total-gastos');
+      const elGananciaMes = document.getElementById('mes-ganancia');
+      const btnVerMovsMes = document.getElementById('btn-ver-movs-mes');
+
+      const elTitFiadosMes = document.getElementById('titulo-fiados-mensual');
+      const elFiadosHechos = document.getElementById('mes-fiados-hechos');
+      const elFiadosPagados = document.getElementById('mes-fiados-pagados');
+      const elFiadosVigentes = document.getElementById('mes-fiados-vigentes');
+      const btnToggleFiadosMes = document.getElementById('btn-aplicar-fiados-mes');
+
+      if (elTitMes) elTitMes.textContent = `Movimientos y caja · ${mesSeleccionado}`;
+      if (elCantMovsMes) elCantMovsMes.textContent = String(movsDelMes.length);
+      if (elVentasMes) elVentasMes.textContent = '$' + ventasMes.toFixed(2);
+      if (elGastosMes) elGastosMes.textContent = '$' + gastosMes.toFixed(2);
+      if (elGananciaMes) elGananciaMes.textContent = '$' + gananciaMes.toFixed(2);
+      if (btnVerMovsMes) {
+        btnVerMovsMes.textContent = mostrarListadoMensual ? 'Volver a movimientos del día' : 'Ver movimientos del mes';
+      }
+
+      if (elTitFiadosMes) elTitFiadosMes.textContent = `Fiados del mes · ${mesSeleccionado}`;
+      if (elFiadosHechos) elFiadosHechos.textContent = String(fiadosDelMes.length);
+      if (elFiadosPagados) elFiadosPagados.textContent = String(fiadosPagadosMes);
+      if (elFiadosVigentes) elFiadosVigentes.textContent = String(fiadosVigentesMes);
+      if (btnToggleFiadosMes) {
+        btnToggleFiadosMes.textContent = filtrarFiadosPorMes ? `Filtrando: ${mesSeleccionado}` : 'Filtrar lista: Todos';
+      }
+
+      const baseFiados = filtrarFiadosPorMes ? fiadosDelMes : estado.fiados;
+      const pendientes = baseFiados.filter(function(f) { return !f.pagado; });
+      const cancelados = baseFiados.filter(function(f) { return Boolean(f.pagado); });
+
+      if (tituloFiados) {
+        tituloFiados.textContent = mostrarCancelados ? 'Fiados cobrados / cancelados' : 'Fiados / Por cobrar';
+      }
+      if (btnToggleCancelados) {
+        btnToggleCancelados.textContent = mostrarCancelados
+          ? `Ver pendientes (${pendientes.length})`
+          : `Ver cobrados (${cancelados.length})`;
+      }
+
+      const listadoObjetivo = mostrarCancelados ? cancelados : pendientes;
+
+      if (listadoObjetivo.length === 0) {
+        listaFiados.innerHTML = mostrarCancelados
+          ? '<li class="py-3 text-slate-400 text-center">No hay fiados cobrados o cancelados todavía.</li>'
+          : '<li class="py-3 text-slate-400 text-center">No hay fiados pendientes.</li>';
+        if (contenedorToggleFiados) contenedorToggleFiados.classList.add('hidden');
       } else {
-        listaFiados.innerHTML = pendientes.map(function(f) {
+        const hayMasFiados = listadoObjetivo.length > LIMITE_FIADOS_VISIBLES;
+        const fiadosVisibles = (!mostrarTodosFiados && hayMasFiados)
+          ? listadoObjetivo.slice(0, LIMITE_FIADOS_VISIBLES)
+          : listadoObjetivo;
+
+        listaFiados.innerHTML = fiadosVisibles.map(function(f) {
           const fiadoIdSafe = String(f.id).replace(/'/g, "\\'");
           const fechaLegible = f.fecha ? formatearFechaCorta(f.fecha) : '';
           const horaLegible = f.hora ? (' · ' + f.hora) : '';
@@ -1064,24 +2892,127 @@
           const telVisible = f.tel
             ? (' · Tel: ' + escaparHtml(f.tel))
             : ' · Sin tel';
+          const abonosLista = obtenerAbonosDeFiado(f.id);
+          const abonadoNum = obtenerTotalAbonadoFiado(f.id);
+          const saldoNum = obtenerSaldoPendienteFiado(f);
 
-          return '<li class="py-2.5 flex items-center justify-between gap-2">' +
-            '<div class="min-w-0">' +
-              '<p class="font-medium text-slate-800">' + escaparHtml(f.cliente) + '</p>' +
-              detalleHtml +
-              '<p class="text-xs text-slate-500">Saldo: <span class="font-semibold text-amber-700">$' + Number(f.monto).toFixed(2) + '</span>' +
-                (fechaLegible ? (' · ' + escaparHtml(fechaLegible + horaLegible)) : '') +
-                telVisible +
-              '</p>' +
-            '</div>' +
-            '<div class="flex items-center gap-1.5 shrink-0">' +
+          const resumenSaldoHtml = f.pagado
+            ? `Cancelado: <span class="font-semibold text-emerald-700">$${Number(f.monto || 0).toFixed(2)}</span>`
+            : (abonadoNum > 0
+                ? `Saldo: <span class="font-semibold text-amber-700">$${saldoNum.toFixed(2)}</span> <span class="text-emerald-700">(Abonado $${abonadoNum.toFixed(2)} de $${Number(f.monto || 0).toFixed(2)})</span>`
+                : `Saldo: <span class="font-semibold text-amber-700">$${saldoNum.toFixed(2)}</span>`);
+
+          const historialAbierto = Boolean(historialAbiertoPorFiado[String(f.id)]);
+          const historialHtml = historialAbierto
+            ? '<div class="mt-2 bg-slate-50 border border-slate-200 rounded-xl p-2 text-xs text-slate-600">' +
+                '<p class="font-semibold text-slate-700 mb-1">Historial de abonos (' + abonosLista.length + '):</p>' +
+                (abonosLista.length === 0
+                  ? '<p class="text-slate-400">Aún no se han registrado abonos.</p>'
+                  : '<ul class="space-y-1">' +
+                    abonosLista.map(function(ab) {
+                      const fh = formatearFechaHoraAbono(ab);
+                      const notaTxt = ab.nota ? (' · ' + escaparHtml(ab.nota)) : '';
+                      return '<li class="flex items-center justify-between gap-2 border-t border-slate-100 pt-1">' +
+                        '<span>' + escaparHtml(fh) + notaTxt + '</span>' +
+                        '<strong class="text-emerald-700">+$' + Number(ab.monto_abono || 0).toFixed(2) + '</strong>' +
+                      '</li>';
+                    }).join('') +
+                    '</ul>') +
+              '</div>'
+            : '';
+
+          const botonesAccionHtml = f.pagado
+            ? '<button type="button" onclick="alternarHistorialFiado(\'' + fiadoIdSafe + '\')" class="px-2 py-1 text-xs rounded bg-slate-100 hover:bg-slate-200 text-slate-700 font-medium">' +
+                (historialAbierto ? 'Ocultar abonos' : `Abonos (${abonosLista.length})`) +
+              '</button>'
+            : '<button type="button" onclick="llamarClientePorId(\'' + fiadoIdSafe + '\')" class="px-2 py-1 text-xs rounded bg-sky-100 hover:bg-sky-200 text-sky-900 font-semibold">Llamar</button>' +
+              '<button type="button" onclick="registrarAbonoFiado(\'' + fiadoIdSafe + '\')" class="px-2 py-1 text-xs rounded bg-amber-100 hover:bg-amber-200 text-amber-900 font-semibold">Abonar</button>' +
+              '<button type="button" onclick="alternarHistorialFiado(\'' + fiadoIdSafe + '\')" class="px-2 py-1 text-xs rounded bg-slate-100 hover:bg-slate-200 text-slate-700 font-medium">' +
+                (historialAbierto ? 'Ocultar abonos' : `Abonos (${abonosLista.length})`) +
+              '</button>' +
               '<button type="button" onclick="editarTelefonoFiado(\'' + fiadoIdSafe + '\')" title="Editar teléfono" class="px-2 py-1 text-xs rounded bg-slate-100 hover:bg-slate-200 text-slate-700 font-medium">Tel</button>' +
               '<button type="button" onclick="cobrarWhatsAppPorId(\'' + fiadoIdSafe + '\')" class="px-2 py-1 text-xs rounded bg-slate-100 hover:bg-slate-200 text-slate-700 font-medium">WhatsApp</button>' +
-              '<button type="button" onclick="cobrarFiado(\'' + fiadoIdSafe + '\')" class="px-2.5 py-1 text-xs rounded bg-emerald-600 hover:bg-emerald-700 text-white font-medium">Cobrar</button>' +
+              '<button type="button" onclick="cobrarFiado(\'' + fiadoIdSafe + '\')" class="px-2.5 py-1 text-xs rounded bg-emerald-600 hover:bg-emerald-700 text-white font-medium">Cobrar</button>';
+
+          return '<li class="py-2.5">' +
+            '<div class="flex items-center justify-between gap-2">' +
+              '<div class="min-w-0">' +
+                '<p class="font-medium text-slate-800">' + escaparHtml(f.cliente) + '</p>' +
+                detalleHtml +
+                '<p class="text-xs text-slate-500">' + resumenSaldoHtml +
+                  (fechaLegible ? (' · ' + escaparHtml(fechaLegible + horaLegible)) : '') +
+                  telVisible +
+                '</p>' +
+              '</div>' +
+              '<div class="flex items-center gap-1.5 shrink-0 flex-wrap justify-end">' +
+                botonesAccionHtml +
+              '</div>' +
             '</div>' +
+            (function() {
+              if (f.pagado || cobroAbiertoPorFiado !== String(f.id)) return '';
+              return '<div class="mt-2 bg-emerald-50/90 border border-emerald-200 rounded-xl p-2.5 space-y-2">' +
+                '<div class="flex items-center justify-between gap-2">' +
+                  '<span class="text-xs font-semibold text-emerald-950">Cobro total de $' + saldoNum.toFixed(2) + ' a ' + escaparHtml(f.cliente) + '</span>' +
+                  '<button type="button" onclick="abrirConfirmacionCobro(\'' + fiadoIdSafe + '\')" class="text-slate-500 hover:text-slate-800 px-1.5 py-0.5 text-xs">Cancelar</button>' +
+                '</div>' +
+                '<p class="text-[11px] text-emerald-800">Cierra este fiado y suma el saldo a caja. Si paga solo una parte, usa <strong>Abonar</strong>.</p>' +
+                '<div class="grid grid-cols-2 gap-2.5 pt-0.5">' +
+                  '<button type="button" onclick="cobrarFiado(\'' + fiadoIdSafe + '\', \'Efectivo\')" class="bg-emerald-600 hover:bg-emerald-700 text-white font-semibold py-1.5 px-3 rounded-lg text-xs">Cobrar en Efectivo</button>' +
+                  '<button type="button" onclick="cobrarFiado(\'' + fiadoIdSafe + '\', \'Transferencia\')" class="bg-slate-800 hover:bg-slate-900 text-white font-semibold py-1.5 px-3 rounded-lg text-xs">Cobrar por Transferencia</button>' +
+                '</div>' +
+              '</div>';
+            })() +
+            (function() {
+              if (f.pagado || telAbiertoPorFiado !== String(f.id)) return '';
+              const safeKey = String(f.id).replace(/[^a-zA-Z0-9_-]/g, '_');
+              return '<div class="mt-2 bg-slate-50 border border-slate-200 rounded-xl p-2.5 space-y-2">' +
+                '<div class="flex items-center justify-between text-xs text-slate-700 font-semibold">' +
+                  '<span>Teléfono / WhatsApp de ' + escaparHtml(f.cliente) + '</span>' +
+                  '<button type="button" onclick="abrirFormularioTelefonoFiado(\'' + fiadoIdSafe + '\')" class="text-slate-500 hover:text-slate-800 px-1">Cerrar</button>' +
+                '</div>' +
+                '<div class="flex items-center gap-2">' +
+                  '<input id="fiado-edit-tel-' + safeKey + '" type="text" maxlength="25" value="' + escaparHtml(f.tel || '') + '" placeholder="Ej. 0987654321 o 593987654321" class="flex-1 border rounded-lg px-2.5 py-1.5 text-xs bg-white" />' +
+                  '<button type="button" onclick="guardarTelefonoFiadoInline(\'' + fiadoIdSafe + '\')" class="bg-slate-800 hover:bg-slate-900 text-white font-semibold px-3 py-1.5 rounded-lg text-xs">Guardar</button>' +
+                '</div>' +
+              '</div>';
+            })() +
+            (function() {
+              if (f.pagado || abonoAbiertoPorFiado !== String(f.id)) return '';
+              const safeKey = String(f.id).replace(/[^a-zA-Z0-9_-]/g, '_');
+              return '<div class="mt-2 bg-amber-50/80 border border-amber-200 rounded-xl p-2.5 space-y-2">' +
+                '<div class="flex items-center justify-between text-xs text-amber-950 font-semibold">' +
+                  '<span>Registrar abono · Saldo pendiente: $' + saldoNum.toFixed(2) + '</span>' +
+                  '<button type="button" onclick="abrirFormularioAbono(\'' + fiadoIdSafe + '\')" class="text-slate-500 hover:text-slate-800 px-1">Cerrar</button>' +
+                '</div>' +
+                '<div class="grid grid-cols-2 sm:grid-cols-3 gap-2">' +
+                  '<input id="abono-monto-' + safeKey + '" type="number" step="0.01" min="0.01" max="' + saldoNum.toFixed(2) + '" value="' + saldoNum.toFixed(2) + '" placeholder="Monto $" class="border rounded-lg px-2.5 py-1.5 text-xs bg-white" />' +
+                  '<select id="abono-metodo-' + safeKey + '" class="border rounded-lg px-2.5 py-1.5 text-xs bg-white">' +
+                    '<option value="Efectivo">Efectivo</option>' +
+                    '<option value="Transferencia">Transferencia</option>' +
+                  '</select>' +
+                  '<input id="abono-nota-' + safeKey + '" type="text" maxlength="80" placeholder="Nota (opcional)" class="col-span-2 sm:col-span-1 border rounded-lg px-2.5 py-1.5 text-xs bg-white" />' +
+                '</div>' +
+                '<button type="button" onclick="confirmarAbonoInline(\'' + fiadoIdSafe + '\')" class="w-full bg-amber-600 hover:bg-amber-700 text-white font-semibold py-1.5 rounded-lg text-xs">Guardar abono</button>' +
+              '</div>';
+            })() +
+            historialHtml +
           '</li>';
         }).join('');
+
+        if (contenedorToggleFiados && btnToggleFiados) {
+          if (hayMasFiados) {
+            contenedorToggleFiados.classList.remove('hidden');
+            btnToggleFiados.textContent = mostrarTodosFiados
+              ? `Mostrar solo ${LIMITE_FIADOS_VISIBLES}`
+              : `Ver todos (${listadoObjetivo.length})`;
+          } else {
+            contenedorToggleFiados.classList.add('hidden');
+          }
+        }
       }
+
+      renderInventario();
+      actualizarSelectorPiezaVenta();
     }
 
     function simularEtapaPrueba(etapa) {
@@ -1136,14 +3067,56 @@
         eliminado = estado.movimientos.find(function(m) {
           return String(m.id) === String(ref);
         });
+      } else {
+        const idx = Number(ref);
+        if (Number.isInteger(idx) && idx >= 0 && idx < estado.movimientos.length) {
+          eliminado = estado.movimientos[idx];
+        }
+      }
+
+      if (!eliminado) return;
+
+      if (esMovimientoBloqueado(eliminado)) {
+        mostrarAvisoNube('Este movimiento pertenece a un día o mes anterior y está bloqueado para no alterar cierres pasados.');
+        return;
+      }
+
+      const confirmado = confirm(
+        `¿Eliminar el movimiento "${eliminado.desc || 'Movimiento'}" por $${Number(eliminado.monto || 0).toFixed(2)} USD?`
+      );
+      if (!confirmado) return;
+
+      if (existePorId) {
         estado.movimientos = estado.movimientos.filter(function(m) {
           return String(m.id) !== String(ref);
         });
       } else {
         const idx = Number(ref);
         if (Number.isInteger(idx) && idx >= 0 && idx < estado.movimientos.length) {
-          eliminado = estado.movimientos[idx];
           estado.movimientos.splice(idx, 1);
+        }
+      }
+
+      let stockRepuestoMsg = '';
+      if (eliminado.tipo === 'venta' && eliminado.pieza_id && Number(eliminado.cantidad_pieza || 0) > 0) {
+        const pieza = estado.inventario.find((p) => String(p.id) === String(eliminado.pieza_id));
+        const cantDevolver = Number(eliminado.cantidad_pieza || 0);
+        if (pieza) {
+          const stockRepuesto = Number(pieza.stock || 0) + cantDevolver;
+          pieza.stock = stockRepuesto;
+          stockRepuestoMsg = ` Se repusieron ${cantDevolver} und. de "${pieza.nombre}".`;
+          if (supabaseClient && usuarioActivo) {
+            const { data: pAct, error: errP } = await supabaseClient
+              .from('inventario_piezas')
+              .update({ stock: stockRepuesto, actualizado_en: new Date().toISOString() })
+              .eq('id', pieza.id)
+              .eq('negocio_id', usuarioActivo.id)
+              .select()
+              .single();
+            if (!errP && pAct) {
+              pieza.stock = pAct.stock;
+            }
+          }
         }
       }
 
@@ -1155,10 +3128,273 @@
       if (typeof renderTodo === 'function') {
         renderTodo();
       }
-      if (eliminado && eliminado.id !== undefined && eliminado.id !== null) {
+      if (eliminado.id !== undefined && eliminado.id !== null) {
         await borrarMovimientoNube(eliminado.id);
       }
+
+      mostrarAvisoNube(
+        `Movimiento "${eliminado.desc || 'Movimiento'}" eliminado.${stockRepuestoMsg}`,
+        'confirmacion'
+      );
     }
+
+    // --- RETORNO AUTOMÁTICO A VISTA PRINCIPAL AL SALIR DE PANTALLA / CAMBIAR DE APP ---
+    let pendienteRestablecerVistaPrincipalAlVolver = false;
+
+    function hayFormularioEnEdicionActiva() {
+      const active = document.activeElement;
+      if (!active) return false;
+      const tag = (active.tagName || '').toLowerCase();
+      if (tag === 'input' || tag === 'textarea' || tag === 'select') {
+        const val = String(active.value || '').trim();
+        if (val.length > 0 && active.id !== 'filtro-fecha' && active.id !== 'filtro-mes') {
+          return true;
+        }
+      }
+      return false;
+    }
+
+    function prepararRetornoVistaPrincipalAlSalir() {
+      if (!usuarioActivo) return;
+      const estaFueraDeVistaPrincipal = (pestanaActiva !== 'caja') || hayVistaSecundariaAbierta() || mostrarTodosMovimientos || mostrarTodosFiados;
+      if (estaFueraDeVistaPrincipal && !hayFormularioEnEdicionActiva()) {
+        pendienteRestablecerVistaPrincipalAlVolver = true;
+      }
+    }
+
+    function restablecerVistaPrincipalSiCorresponde() {
+      if (!usuarioActivo || !pendienteRestablecerVistaPrincipalAlVolver) return;
+      pendienteRestablecerVistaPrincipalAlVolver = false;
+      if (hayFormularioEnEdicionActiva()) return;
+
+      const habiaCambioVista = (pestanaActiva !== 'caja');
+      cerrarVistasSecundariasAutomaticamente('');
+      colapsarListasPlegables();
+      if (habiaCambioVista) {
+        _origCambiarPestana('caja');
+      } else {
+        renderTodo();
+      }
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+      mostrarAvisoNube('Vista principal lista: menús y paneles auxiliares se ocultaron automáticamente.', 'confirmacion');
+    }
+
+    window.addEventListener('pagehide', function() {
+      prepararRetornoVistaPrincipalAlSalir();
+    });
+
+    window.addEventListener('blur', function() {
+      prepararRetornoVistaPrincipalAlSalir();
+    });
+
+    // --- AUTO-BLOQUEO POR INACTIVIDAD, CIERRE DE VISTAS SECUNDARIAS Y RETORNO AUTOMÁTICO A HOY ---
+    const TIEMPO_INACTIVIDAD_SESION_MS = 15 * 60 * 1000;
+    const TIEMPO_AUTO_CIERRE_VISTA_MS = 60 * 1000;
+    const TIEMPO_AUTO_RETORNO_HOY_MS = 90 * 1000;
+
+    let ultimaActividadMs = Date.now();
+    let timestampVistaSecundariaMs = null;
+    let timestampFechaConsultadaMs = null;
+
+    function hayVistaSecundariaAbierta() {
+      const tieneHistorial = Object.values(historialAbiertoPorFiado || {}).some(Boolean);
+      return Boolean(
+        mostrarListaInventario ||
+        menuMensualAbierto ||
+        mostrarMovimientosDelMes ||
+        mostrarCancelados ||
+        tieneHistorial ||
+        abonoAbiertoPorFiado ||
+        cobroAbiertoPorFiado ||
+        telAbiertoPorFiado ||
+        piezaEnEdicionId
+      );
+    }
+
+    function cerrarVistasSecundariasAutomaticamente(motivoTexto = '') {
+      let cambio = false;
+      if (mostrarListaInventario) {
+        mostrarListaInventario = false;
+        cambio = true;
+      }
+      if (piezaEnEdicionId) {
+        piezaEnEdicionId = null;
+        cambio = true;
+      }
+      if (menuMensualAbierto || mostrarMovimientosDelMes) {
+        menuMensualAbierto = false;
+        mostrarMovimientosDelMes = false;
+        cambio = true;
+      }
+      if (mostrarCancelados) {
+        mostrarCancelados = false;
+        mostrarTodosFiados = false;
+        cambio = true;
+      }
+      if (abonoAbiertoPorFiado) {
+        abonoAbiertoPorFiado = null;
+        cambio = true;
+      }
+      if (telAbiertoPorFiado) {
+        telAbiertoPorFiado = null;
+        cambio = true;
+      }
+      if (cobroAbiertoPorFiado) {
+        cobroAbiertoPorFiado = null;
+        cambio = true;
+      }
+      if (Object.keys(historialAbiertoPorFiado || {}).length > 0) {
+        historialAbiertoPorFiado = {};
+        cambio = true;
+      }
+      timestampVistaSecundariaMs = null;
+      if (cambio) {
+        renderTodo();
+        if (motivoTexto && usuarioActivo) {
+          mostrarAvisoNube(motivoTexto, 'confirmacion');
+        }
+      }
+    }
+
+    function marcarUsoVistaSecundaria() {
+      if (hayVistaSecundariaAbierta()) {
+        if (!timestampVistaSecundariaMs) {
+          timestampVistaSecundariaMs = Date.now();
+        }
+      } else {
+        timestampVistaSecundariaMs = null;
+      }
+    }
+
+    function volverAHoyAutomaticamente() {
+      const hoy = obtenerFechaHoyLocal();
+      timestampFechaConsultadaMs = null;
+      if (fechaSeleccionada !== hoy) {
+        fechaSeleccionada = hoy;
+        mostrarMovimientosDelMes = false;
+        colapsarListaMovimientos();
+        const inputFecha = document.getElementById('filtro-fecha');
+        if (inputFecha) inputFecha.value = hoy;
+        if (usuarioActivo) {
+          renderTodo();
+          mostrarAvisoNube('Consulta de fecha cerrada automáticamente: volviste a Hoy.', 'confirmacion');
+        }
+      }
+    }
+
+    function registrarActividadUsuario() {
+      ultimaActividadMs = Date.now();
+      if (hayVistaSecundariaAbierta()) {
+        timestampVistaSecundariaMs = Date.now();
+      }
+      if (fechaSeleccionada && fechaSeleccionada !== obtenerFechaHoyLocal()) {
+        if (!timestampFechaConsultadaMs) {
+          timestampFechaConsultadaMs = Date.now();
+        }
+      } else {
+        timestampFechaConsultadaMs = null;
+      }
+    }
+
+    async function bloquearPorInactividad() {
+      if (!usuarioActivo) return;
+      const correoPrevio = usuarioActivo.email || 'tu cuenta';
+      cerrarVistasSecundariasAutomaticamente('');
+      fechaSeleccionada = obtenerFechaHoyLocal();
+      timestampFechaConsultadaMs = null;
+      await cerrarSesion();
+      mostrarAvisoNube(
+        `Sesión de ${correoPrevio} cerrada automáticamente por inactividad para proteger tu caja.`,
+        'confirmacion'
+      );
+    }
+
+    const _origCambiarFechaConsulta = cambiarFechaConsulta;
+    cambiarFechaConsulta = function(nuevaFecha) {
+      _origCambiarFechaConsulta(nuevaFecha);
+      ultimaActividadMs = Date.now();
+      const hoy = obtenerFechaHoyLocal();
+      timestampFechaConsultadaMs = (fechaSeleccionada && fechaSeleccionada !== hoy) ? Date.now() : null;
+    };
+
+    const _origIrAHoy = irAHoy;
+    irAHoy = function() {
+      timestampFechaConsultadaMs = null;
+      _origIrAHoy();
+      ultimaActividadMs = Date.now();
+    };
+
+    const _origAlternarVerCancelados = alternarVerCancelados;
+    alternarVerCancelados = function() {
+      _origAlternarVerCancelados();
+      ultimaActividadMs = Date.now();
+      marcarUsoVistaSecundaria();
+    };
+
+    const _origAlternarHistorialFiado = alternarHistorialFiado;
+    alternarHistorialFiado = function(fiadoId) {
+      _origAlternarHistorialFiado(fiadoId);
+      ultimaActividadMs = Date.now();
+      marcarUsoVistaSecundaria();
+    };
+
+    const _origAlternarVerInventario = alternarVerInventario;
+    alternarVerInventario = function() {
+      _origAlternarVerInventario();
+      ultimaActividadMs = Date.now();
+      marcarUsoVistaSecundaria();
+    };
+
+    const _origCambiarPestana = cambiarPestana;
+    cambiarPestana = function(nuevaPestana) {
+      if (pestanaActiva === 'inventario' && nuevaPestana !== 'inventario' && mostrarListaInventario) {
+        mostrarListaInventario = false;
+        timestampVistaSecundariaMs = hayVistaSecundariaAbierta() ? Date.now() : null;
+      }
+      _origCambiarPestana(nuevaPestana);
+      ultimaActividadMs = Date.now();
+    };
+
+    ['click', 'keydown', 'touchstart', 'pointerdown'].forEach(function(evtName) {
+      document.addEventListener(evtName, function() {
+        registrarActividadUsuario();
+      }, { passive: true });
+    });
+
+    document.addEventListener('visibilitychange', function() {
+      if (!document.hidden) {
+        const ahora = Date.now();
+        if (usuarioActivo && (ahora - ultimaActividadMs) >= TIEMPO_INACTIVIDAD_SESION_MS) {
+          pendienteRestablecerVistaPrincipalAlVolver = false;
+          bloquearPorInactividad();
+          return;
+        }
+        restablecerVistaPrincipalSiCorresponde();
+        if (timestampVistaSecundariaMs && (ahora - timestampVistaSecundariaMs) >= TIEMPO_AUTO_CIERRE_VISTA_MS) {
+          cerrarVistasSecundariasAutomaticamente('Vistas auxiliares cerradas automáticamente tras inactividad.');
+        }
+        if (timestampFechaConsultadaMs && (ahora - timestampFechaConsultadaMs) >= TIEMPO_AUTO_RETORNO_HOY_MS) {
+          volverAHoyAutomaticamente();
+        }
+      } else {
+        ultimaActividadMs = Date.now();
+        prepararRetornoVistaPrincipalAlSalir();
+      }
+    });
+
+    setInterval(function() {
+      const ahora = Date.now();
+      if (usuarioActivo && (ahora - ultimaActividadMs) >= TIEMPO_INACTIVIDAD_SESION_MS) {
+        bloquearPorInactividad();
+        return;
+      }
+      if (timestampVistaSecundariaMs && (ahora - timestampVistaSecundariaMs) >= TIEMPO_AUTO_CIERRE_VISTA_MS) {
+        cerrarVistasSecundariasAutomaticamente('Vistas auxiliares cerradas automáticamente tras inactividad.');
+      }
+      if (timestampFechaConsultadaMs && (ahora - timestampFechaConsultadaMs) >= TIEMPO_AUTO_RETORNO_HOY_MS) {
+        volverAHoyAutomaticamente();
+      }
+    }, 5000);
 
     renderTodo();
     actualizarBloqueoApp();
