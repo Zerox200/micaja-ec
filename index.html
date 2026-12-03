@@ -2566,7 +2566,7 @@
           const stockActual = Number(p.stock || 0);
           const minimo = Number(p.stock_minimo ?? 2);
           const esBajo = stockActual <= minimo;
-          const idSafe = String(p.id).replace(/'/g, "\\'");
+          const idSafe = String(p.id).replace(/'/g, "\'");
           const safeKey = String(p.id).replace(/[^a-zA-Z0-9_-]/g, '_');
           const enEdicion = piezaEnEdicionId === String(p.id);
           const editorHtml = enEdicion
@@ -2935,16 +2935,16 @@
               '<button type="button" onclick="cobrarFiado(\'' + fiadoIdSafe + '\')" class="px-2.5 py-1 text-xs rounded bg-emerald-600 hover:bg-emerald-700 text-white font-medium">Cobrar</button>';
 
           return '<li class="py-2.5">' +
-            '<div class="flex items-center justify-between gap-2">' +
-              '<div class="min-w-0">' +
-                '<p class="font-medium text-slate-800">' + escaparHtml(f.cliente) + '</p>' +
+            '<div class="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-2">' +
+              '<div class="min-w-0 flex-1">' +
+                '<p class="font-medium text-slate-800 break-words">' + escaparHtml(f.cliente) + '</p>' +
                 detalleHtml +
-                '<p class="text-xs text-slate-500">' + resumenSaldoHtml +
+                '<p class="text-xs text-slate-500 leading-relaxed break-words">' + resumenSaldoHtml +
                   (fechaLegible ? (' · ' + escaparHtml(fechaLegible + horaLegible)) : '') +
                   telVisible +
                 '</p>' +
               '</div>' +
-              '<div class="flex items-center gap-1.5 shrink-0 flex-wrap justify-end">' +
+              '<div class="flex items-center gap-1.5 flex-wrap sm:justify-end sm:shrink-0">' +
                 botonesAccionHtml +
               '</div>' +
             '</div>' +
