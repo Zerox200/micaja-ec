@@ -2594,6 +2594,77 @@
       actualizarSelectorPiezaVenta();
     }
 
+    async function limpiarStockPieza(idPieza) {
+      if (!verificarAccesoActivo()) return;
+      registrarActividadUsuario();
+      const pieza = estado.inventario.find((p) => String(p.id) === String(idPieza));
+      if (!pieza) return;
+
+      const stockActual = Number(pieza.stock || 0);
+      if (stockActual === 0) {
+        mostrarAvisoNube(`"${pieza.nombre}" ya tiene el stock en 0.`, 'confirmacion');
+        return;
+      }
+
+      const confirmado = confirm(
+        `¿Dejar en 0 el stock de "${pieza.nombre}" (actualmente ${stockActual} und.)? El producto seguirá listado en el inventario.`
+      );
+      if (!confirmado) return;
+
+      const { data, error } = await supabaseClient
+        .from('inventario_piezas')
+        .update({ stock: 0, actualizado_en: new Date().toISOString() })
+        .eq('id', pieza.id)
+        .eq('negocio_id', usuarioActivo.id)
+        .select()
+        .single();
+
+      if (error) {
+        console.error('Error limpiando stock de pieza:', error);
+        mostrarAvisoNube('No se pudo limpiar el stock en la nube.');
+        return;
+      }
+
+      pieza.stock = data ? data.stock : 0;
+      guardarLocal();
+      renderInventario();
+      actualizarSelectorPiezaVenta();
+      mostrarAvisoNube(`Stock de "${pieza.nombre}" limpiado a 0 und.`, 'confirmacion');
+    }
+
+    async function eliminarPiezaInventario(idPieza) {
+      if (!verificarAccesoActivo()) return;
+      registrarActividadUsuario();
+      const pieza = estado.inventario.find((p) => String(p.id) === String(idPieza));
+      if (!pieza) return;
+
+      const confirmado = confirm(
+        `¿Eliminar "${pieza.nombre}" del inventario? Se quitará del stock activo y del selector de ventas, pero las ventas pasadas en movimientos e historial se conservan intactas.`
+      );
+      if (!confirmado) return;
+
+      const { error } = await supabaseClient
+        .from('inventario_piezas')
+        .update({ activo: false, actualizado_en: new Date().toISOString() })
+        .eq('id', pieza.id)
+        .eq('negocio_id', usuarioActivo.id);
+
+      if (error) {
+        console.error('Error eliminando pieza del inventario:', error);
+        mostrarAvisoNube('No se pudo eliminar el producto del inventario en la nube.');
+        return;
+      }
+
+      if (piezaEnEdicionId === String(pieza.id)) {
+        piezaEnEdicionId = null;
+      }
+      estado.inventario = estado.inventario.filter((p) => String(p.id) !== String(pieza.id));
+      guardarLocal();
+      renderInventario();
+      actualizarSelectorPiezaVenta();
+      mostrarAvisoNube(`"${pieza.nombre}" eliminado del inventario.`, 'confirmacion');
+    }
+
     function renderInventario() {
       const lista = document.getElementById('lista-inventario');
       const contenedorLista = document.getElementById('contenedor-lista-inventario');
@@ -2693,10 +2764,12 @@
                     Stock: <strong class="text-slate-800">${stockActual}</strong> und. · Costo: $${Number(p.precio_costo || 0).toFixed(2)} · Venta: $${Number(p.precio_venta || 0).toFixed(2)}
                   </p>
                 </div>
-                <div class="flex items-center gap-1.5 shrink-0">
-                  <button type="button" onclick="sumarStockRapido('${idSafe}', 1)" class="text-xs bg-emerald-100 hover:bg-emerald-200 text-emerald-800 font-semibold px-2.5 py-1 rounded-lg">+1</button>
-                  <button type="button" onclick="sumarStockRapido('${idSafe}', 5)" class="text-xs bg-emerald-600 hover:bg-emerald-700 text-white font-semibold px-2.5 py-1 rounded-lg">+5</button>
+                <div class="flex items-center gap-1 flex-wrap justify-end shrink-0">
+                  <button type="button" onclick="sumarStockRapido('${idSafe}', 1)" class="text-xs bg-emerald-100 hover:bg-emerald-200 text-emerald-800 font-semibold px-2 py-1 rounded-lg">+1</button>
+                  <button type="button" onclick="sumarStockRapido('${idSafe}', 5)" class="text-xs bg-emerald-600 hover:bg-emerald-700 text-white font-semibold px-2 py-1 rounded-lg">+5</button>
+                  <button type="button" onclick="limpiarStockPieza('${idSafe}')" title="Dejar stock en 0" class="text-xs bg-amber-100 hover:bg-amber-200 text-amber-900 font-medium px-2 py-1 rounded-lg">0</button>
                   <button type="button" onclick="editarPiezaInventario('${idSafe}')" class="text-xs bg-slate-100 hover:bg-slate-200 text-slate-700 font-medium px-2 py-1 rounded-lg">${enEdicion ? 'Cancelar' : 'Editar'}</button>
+                  <button type="button" onclick="eliminarPiezaInventario('${idSafe}')" title="Eliminar producto del inventario" class="text-xs bg-rose-50 hover:bg-rose-100 text-rose-700 font-medium px-2 py-1 rounded-lg">Eliminar</button>
                 </div>
               </div>
               ${editorHtml}
