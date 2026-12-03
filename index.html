@@ -1301,6 +1301,26 @@
       if (!supabaseClient) return;
       const { data } = await supabaseClient.auth.getSession();
       if (data.session && data.session.user) {
+        const ultimaPersistida = leerMarcaActividadPersistente();
+        const inactividadVencida = Boolean(
+          ultimaPersistida && (Date.now() - ultimaPersistida) >= TIEMPO_INACTIVIDAD_SESION_MS
+        );
+        const checkboxEl = document.getElementById('auth-recordar-sesion');
+
+        if (esSesionTemporalSinRecordar() || inactividadVencida) {
+          if (checkboxEl) checkboxEl.checked = false;
+          await cerrarSesion();
+          if (inactividadVencida) {
+            mostrarAvisoNube(
+              'La sesión anterior expiró por inactividad y se cerró automáticamente.',
+              'confirmacion'
+            );
+          }
+          return;
+        }
+
+        if (checkboxEl) checkboxEl.checked = true;
+        guardarMarcaActividadPersistente(ultimaPersistida || Date.now());
         usuarioActivo = data.session.user;
         await cargarPerfilYDatos();
       } else {
@@ -1397,6 +1417,9 @@
             plan: 'gratis'
           });
         }
+        const recordarCheckbox = document.getElementById('auth-recordar-sesion');
+        marcarModoSesionRecordada(Boolean(recordarCheckbox && recordarCheckbox.checked));
+        guardarMarcaActividadPersistente(Date.now());
         localStorage.removeItem('micaja_ec_negocio_pendiente');
         localStorage.removeItem('micaja_ec_telefono_pendiente');
         usuarioActivo = data.user;
@@ -1489,6 +1512,10 @@
         return;
       }
 
+      const recordarCheckbox = document.getElementById('auth-recordar-sesion');
+      const mantenerSesion = Boolean(recordarCheckbox && recordarCheckbox.checked);
+      marcarModoSesionRecordada(mantenerSesion);
+      guardarMarcaActividadPersistente(Date.now());
       mostrarMensajeAuth('', 'info');
       mostrarAvisoNube('');
       usuarioActivo = data.user;
@@ -1496,6 +1523,10 @@
     }
 
     async function cerrarSesion() {
+      try {
+        localStorage.removeItem(CLAVE_SESION_TEMPORAL);
+        localStorage.removeItem(CLAVE_ULTIMA_ACTIVIDAD);
+      } catch (e) {}
       if (supabaseClient) await supabaseClient.auth.signOut();
       usuarioActivo = null;
       perfilNegocio = null;
@@ -3332,14 +3363,53 @@
       }
     }
 
+    const CLAVE_SESION_TEMPORAL = 'micaja_ec_sesion_temporal';
+    const CLAVE_ULTIMA_ACTIVIDAD = 'micaja_ec_ultima_actividad_ms';
+
+    function guardarMarcaActividadPersistente(ms = Date.now()) {
+      ultimaActividadMs = ms;
+      try {
+        localStorage.setItem(CLAVE_ULTIMA_ACTIVIDAD, String(ms));
+      } catch (e) {}
+    }
+
+    function leerMarcaActividadPersistente() {
+      try {
+        const raw = localStorage.getItem(CLAVE_ULTIMA_ACTIVIDAD);
+        const num = Number(raw);
+        return Number.isFinite(num) && num > 0 ? num : null;
+      } catch (e) {
+        return null;
+      }
+    }
+
+    function marcarModoSesionRecordada(recordar) {
+      try {
+        if (recordar) {
+          localStorage.removeItem(CLAVE_SESION_TEMPORAL);
+        } else {
+          localStorage.setItem(CLAVE_SESION_TEMPORAL, '1');
+        }
+      } catch (e) {}
+    }
+
+    function esSesionTemporalSinRecordar() {
+      try {
+        return localStorage.getItem(CLAVE_SESION_TEMPORAL) === '1';
+      } catch (e) {
+        return false;
+      }
+    }
+
     function registrarActividadUsuario() {
-      ultimaActividadMs = Date.now();
+      const ahora = Date.now();
+      guardarMarcaActividadPersistente(ahora);
       if (hayVistaSecundariaAbierta()) {
-        timestampVistaSecundariaMs = Date.now();
+        timestampVistaSecundariaMs = ahora;
       }
       if (fechaSeleccionada && fechaSeleccionada !== obtenerFechaHoyLocal()) {
         if (!timestampFechaConsultadaMs) {
-          timestampFechaConsultadaMs = Date.now();
+          timestampFechaConsultadaMs = ahora;
         }
       } else {
         timestampFechaConsultadaMs = null;
@@ -3427,7 +3497,7 @@
           volverAHoyAutomaticamente();
         }
       } else {
-        ultimaActividadMs = Date.now();
+        guardarMarcaActividadPersistente(Date.now());
         prepararRetornoVistaPrincipalAlSalir();
       }
     });
