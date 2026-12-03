@@ -39,8 +39,9 @@
           <input id="auth-password" type="password" placeholder="Contraseña (mín. 6 caracteres)" class="border rounded-xl px-3 py-2 text-sm" />
         </div>
         <!-- Solo aparece al pulsar "Crear cuenta" -->
-        <div id="campo-registro" class="hidden mb-2">
+        <div id="campo-registro" class="hidden mb-2 space-y-2">
           <input id="auth-negocio" type="text" placeholder="Nombre de tu negocio (ej. Tienda La Esquina)" class="w-full border rounded-xl px-3 py-2 text-sm" />
+          <input id="auth-telefono" type="tel" maxlength="25" placeholder="Teléfono / WhatsApp (ej. 098... o 59398...)" class="w-full border rounded-xl px-3 py-2 text-sm" />
         </div>
 
         <div class="mb-2 flex items-center justify-between gap-2">
@@ -423,7 +424,7 @@
         <section id="modulo-inventario" class="bg-white rounded-2xl p-4 shadow mb-4 border border-emerald-100">
           <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
             <div>
-              <h2 class="font-semibold text-slate-800">Piezas e Inventario</h2>
+              <h2 class="font-semibold text-slate-800">Inventario</h2>
               <p class="text-[11px] text-slate-500">Suma de stock, edición rápida y descuento automático en ventas</p>
             </div>
             <div class="flex items-center gap-2 w-full sm:w-auto">
@@ -431,7 +432,7 @@
                 id="buscar-pieza"
                 type="text"
                 oninput="renderInventario()"
-                placeholder="Buscar pieza..."
+                placeholder="Buscar producto o servicio..."
                 class="border rounded-xl px-3 py-1.5 text-xs bg-slate-50 flex-1 sm:w-40"
               />
               <button
@@ -440,14 +441,14 @@
                 onclick="alternarVerInventario()"
                 class="text-xs font-semibold text-emerald-700 hover:text-emerald-800 bg-emerald-50 hover:bg-emerald-100 px-3 py-1.5 rounded-xl whitespace-nowrap"
               >
-                Ver piezas (0)
+                Ver artículos (0)
               </button>
             </div>
           </div>
 
           <div class="grid grid-cols-3 gap-2 mb-3">
             <div class="bg-slate-50 border border-slate-200 rounded-xl p-2.5 text-center">
-              <p class="text-[11px] text-slate-500">Tipos de piezas</p>
+              <p class="text-[11px] text-slate-500">Artículos / Servicios</p>
               <p id="inv-total-items" class="text-base font-bold text-slate-800">0</p>
             </div>
             <div class="bg-emerald-50 border border-emerald-200 rounded-xl p-2.5 text-center">
@@ -461,8 +462,8 @@
           </div>
 
           <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 mb-2">
-            <input id="pieza-nombre" type="text" maxlength="100" placeholder="Nombre de pieza (ej. Pantalla iPhone 11)" class="border rounded-xl px-3 py-2 text-sm" />
-            <input id="pieza-categoria" type="text" maxlength="50" placeholder="Categoría (ej. Repuesto, Accesorio)" class="border rounded-xl px-3 py-2 text-sm" />
+            <input id="pieza-nombre" type="text" maxlength="100" placeholder="Nombre de producto o servicio" class="border rounded-xl px-3 py-2 text-sm" />
+            <input id="pieza-categoria" type="text" maxlength="50" placeholder="Categoría (ej. Accesorio o Servicio)" class="border rounded-xl px-3 py-2 text-sm" />
           </div>
           <div class="grid grid-cols-2 sm:grid-cols-4 gap-2 mb-3">
             <input id="pieza-cantidad" type="number" step="1" min="1" max="100000" placeholder="Cantidad (+)" class="border rounded-xl px-3 py-2 text-sm" />
@@ -472,7 +473,7 @@
           </div>
 
           <button type="button" onclick="guardarOSumarPieza()" class="w-full bg-emerald-600 hover:bg-emerald-700 text-white font-semibold py-2 rounded-xl text-sm">
-            Guardar / Sumar pieza al stock
+            Guardar y sumar al stock
           </button>
 
           <div id="contenedor-lista-inventario" class="hidden mt-3 border-t border-slate-100 pt-2">
@@ -486,7 +487,7 @@
       <!-- ================= PESTAÑA CONFIGURACIÓN ================= -->
       <div id="vista-configuracion" class="hidden space-y-4">
         <section class="bg-white rounded-2xl p-4 shadow">
-          <h2 class="font-semibold text-slate-800 mb-1">Configuración — Número de teléfono</h2>
+          <h2 class="font-semibold text-slate-800 mb-1">Negocio y número de teléfono</h2>
           <p class="text-xs text-slate-500 mb-3">
             Actualiza tu número de teléfono o WhatsApp de contacto (ej. 098... o 59398...).
           </p>
@@ -517,7 +518,7 @@
         </section>
 
         <section class="bg-white rounded-2xl p-4 shadow">
-          <h2 class="font-semibold text-slate-800 mb-1">Configuración — Correo electrónico</h2>
+          <h2 class="font-semibold text-slate-800 mb-1">Correo electrónico</h2>
           <p class="text-xs text-slate-500 mb-3">
             Si cambias de correo, recibirás un enlace de confirmación para validar la nueva dirección.
           </p>
@@ -540,7 +541,7 @@
         </section>
 
         <section class="bg-white rounded-2xl p-4 shadow">
-          <h2 class="font-semibold text-slate-800 mb-1">Configuración — Contraseña</h2>
+          <h2 class="font-semibold text-slate-800 mb-1">Contraseña</h2>
           <p class="text-xs text-slate-500 mb-3">
             Elige una contraseña nueva de al menos 6 caracteres.
           </p>
@@ -1313,6 +1314,8 @@
       const email = document.getElementById('auth-email').value.trim();
       const password = document.getElementById('auth-password').value.trim();
       const nombreNegocio = document.getElementById('auth-negocio').value.trim() || 'Mi Negocio';
+      const telefonoRaw = (document.getElementById('auth-telefono')?.value || '').trim();
+      const telefonoNormalizado = normalizarTelefonoWhatsApp(telefonoRaw);
 
       if (!email || !password) {
         mostrarMensajeAuth('Ingresa un correo electrónico y una contraseña (mínimo 6 caracteres).', 'error');
@@ -1323,7 +1326,21 @@
         return;
       }
 
+      if (telefonoRaw && !esTelefonoWhatsAppValido(telefonoNormalizado)) {
+        mostrarMensajeAuth(
+          'Ingresa un número de teléfono o WhatsApp válido de Ecuador (ej. 0987654321 o 593987654321) o déjalo vacío.',
+          'error'
+        );
+        return;
+      }
+
+      const telefonoFinal = telefonoNormalizado || '';
       localStorage.setItem('micaja_ec_negocio_pendiente', nombreNegocio);
+      if (telefonoFinal) {
+        localStorage.setItem('micaja_ec_telefono_pendiente', telefonoFinal);
+      } else {
+        localStorage.removeItem('micaja_ec_telefono_pendiente');
+      }
 
       const { data, error } = await supabaseClient.auth.signUp({
         email,
@@ -1331,7 +1348,8 @@
         options: {
           emailRedirectTo: window.location.origin + window.location.pathname,
           data: {
-            nombre_negocio: nombreNegocio
+            nombre_negocio: nombreNegocio,
+            telefono: telefonoFinal
           }
         }
       });
@@ -1366,18 +1384,29 @@
       }
 
       if (data.user && data.session) {
-        await supabaseClient.from('negocios').upsert({
+        let { error: errNeg } = await supabaseClient.from('negocios').upsert({
           id: data.user.id,
           nombre_negocio: nombreNegocio,
+          telefono: telefonoFinal,
           plan: 'gratis'
         });
+        if (errNeg && String(errNeg.message || '').toLowerCase().includes('telefono')) {
+          await supabaseClient.from('negocios').upsert({
+            id: data.user.id,
+            nombre_negocio: nombreNegocio,
+            plan: 'gratis'
+          });
+        }
         localStorage.removeItem('micaja_ec_negocio_pendiente');
+        localStorage.removeItem('micaja_ec_telefono_pendiente');
         usuarioActivo = data.user;
         await cargarPerfilYDatos();
         return;
       }
 
       if (data.user && !data.session) {
+        localStorage.removeItem('micaja_ec_negocio_pendiente');
+        localStorage.removeItem('micaja_ec_telefono_pendiente');
         if (modoRegistro) {
           alternarModoAuth();
         }
@@ -1410,6 +1439,8 @@
         if (btnToggle) btnToggle.textContent = '¿Aún no tienes cuenta? Crear cuenta';
         const negocioInput = document.getElementById('auth-negocio');
         if (negocioInput) negocioInput.value = '';
+        const telRegInput = document.getElementById('auth-telefono');
+        if (telRegInput) telRegInput.value = '';
       }
     }
 
@@ -1489,7 +1520,7 @@
         elUsuario.classList.add('hidden');
       }
 
-      ['auth-email', 'auth-password', 'auth-negocio'].forEach(function(id) {
+      ['auth-email', 'auth-password', 'auth-negocio', 'auth-telefono'].forEach(function(id) {
         const campo = document.getElementById(id);
         if (campo) campo.value = '';
       });
@@ -1535,20 +1566,39 @@
           (usuarioActivo.user_metadata && usuarioActivo.user_metadata.nombre_negocio) ||
           localStorage.getItem('micaja_ec_negocio_pendiente') ||
           'Mi Negocio';
+        const telefonoGuardado =
+          (usuarioActivo.user_metadata && usuarioActivo.user_metadata.telefono) ||
+          localStorage.getItem('micaja_ec_telefono_pendiente') ||
+          '';
 
-        const { data: nuevoPerfil } = await supabaseClient
+        let { data: nuevoPerfil, error: errNuevoPerfil } = await supabaseClient
           .from('negocios')
           .upsert({
             id: usuarioActivo.id,
             nombre_negocio: nombreGuardado,
+            telefono: telefonoGuardado,
             plan: 'gratis'
           })
           .select()
           .single();
 
+        if (errNuevoPerfil && String(errNuevoPerfil.message || '').toLowerCase().includes('telefono')) {
+          const resFallback = await supabaseClient
+            .from('negocios')
+            .upsert({
+              id: usuarioActivo.id,
+              nombre_negocio: nombreGuardado,
+              plan: 'gratis'
+            })
+            .select()
+            .single();
+          nuevoPerfil = resFallback.data;
+        }
+
         if (nuevoPerfil) {
-          perfil = nuevoPerfil;
+          perfil = { ...nuevoPerfil, telefono: nuevoPerfil.telefono || telefonoGuardado };
           localStorage.removeItem('micaja_ec_negocio_pendiente');
+          localStorage.removeItem('micaja_ec_telefono_pendiente');
         }
       }
 
@@ -2542,8 +2592,8 @@
 
       if (btnToggleInv) {
         btnToggleInv.textContent = visible
-          ? 'Ocultar piezas'
-          : `Ver piezas (${items.length})`;
+          ? 'Ocultar artículos'
+          : `Ver artículos (${items.length})`;
       }
 
       if (!lista || !visible) return;
@@ -2557,7 +2607,7 @@
         : items;
 
       if (!filtrados.length) {
-        lista.innerHTML = '<li class="py-3 text-slate-400 text-center">No hay piezas para mostrar.</li>';
+        lista.innerHTML = '<li class="py-3 text-slate-400 text-center">No hay artículos o servicios para mostrar.</li>';
         return;
       }
 
